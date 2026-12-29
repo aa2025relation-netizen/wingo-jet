@@ -442,7 +442,16 @@ function render(){
  hint.textContent=jet?'Next flight #'+issue.value+' · crash multiplier 1.01–100':'Round #'+issue.value+' · result 0–9'
  }
  pick.onchange=issue.oninput=refresh;refresh()
+ const keepFresh=setInterval(()=>{
+ if(!form.isConnected){clearInterval(keepFresh);return}
+ const jet=pick.value==='jet'
+ const seconds=jet?24:({4:30,1:60,2:180,3:300})[pick.value]
+ const min=Math.floor(Date.now()/1000/seconds)+(jet?1:0)
+ issue.min=min
+ if(Number(issue.value)<min){issue.value=min;refresh()}
+ },1000)
  form.append(add(el('label','Game'),pick),add(roundLabel,issue),add(el('label','Result'),result),hint,status,btn('Set result',()=>{
+ if(Number(issue.value)<Number(issue.min)){issue.value=Number(issue.min);refresh()}
  const n=pick.value==='jet'?result.valueAsNumber:Math.floor(result.valueAsNumber)
  const ok=pick.value==='jet'?Number.isFinite(n)&&n>=1.01&&n<=100:Number.isSafeInteger(n)&&n>=0&&n<=9
  if(!ok){status.textContent='Enter a valid result for this game.';return}
