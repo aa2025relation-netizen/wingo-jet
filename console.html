@@ -31,9 +31,9 @@ dialog label{display:grid;gap:6px;margin:15px 0}dialog input{width:100%}.danger{
 .range{display:grid;grid-template-columns:132px 1fr 55px;gap:10px;align-items:center;margin:21px 0}.range input{width:100%;padding:0;accent-color:var(--accent)}
 @media(max-width:790px){#shell{display:block}aside{height:auto;padding:12px 14px;z-index:4;position:relative}aside .brand{margin:0 0 10px;font-size:17px}aside .brand i{width:29px;height:29px}nav{display:flex;overflow:auto}nav button{white-space:nowrap;padding:9px 13px}aside small,aside a{display:none}header{padding:12px}#sync{width:100%;order:5}.grid{grid-template-columns:1fr 1fr;gap:9px}.card,.panel{padding:13px}.card b{font-size:22px}#area{padding-top:10px}.range{grid-template-columns:105px 1fr 46px}}
 </style>
-<form id=sign><div class=brand><i>K</i>Kunal Studio</div><h1>Admin sign in</h1><p>Manage this PC and the phone demo.</p><label>Admin key<input type=password required autocomplete=off placeholder="Enter your local key"></label><button class=accent>Sign in</button><div id=notice role=alert></div></form>
-<div hidden id=shell><aside><div class=brand><i>K</i>Kunal Studio</div><nav></nav><a href="/lobby" target=_blank rel=noopener>Open local site ↗</a><small>Virtual coins only</small></aside>
-<main><header><select aria-label="Player database" id=site><option value=phone>Phone demo</option><option value=pc>This PC</option></select><small id=sync></small><button id=refresh>Refresh</button><button id=logout>Sign out</button></header>
+<form id=sign><div class=brand><i>K</i>Kunal Studio</div><h1>Admin sign in</h1><p>Manage players, virtual balances and round history.</p><p style="font-size:13px">In Bolt, open Code → admin-key.txt to find your private key. Keep it out of chat.</p><label>Admin key<input type=password required autocomplete=off placeholder="Enter admin key"></label><button class=accent>Sign in</button><div id=notice role=alert></div></form>
+<div hidden id=shell><aside><div class=brand><i>K</i>Kunal Studio</div><nav></nav><a href="/lobby" target=_blank rel=noopener>Open player site ↗</a><small>Virtual coins only</small></aside>
+<main><header><select aria-label="Player database" id=site><option value=pc>Project players</option></select><small id=sync></small><button id=refresh>Refresh</button><button id=logout>Sign out</button></header>
 <div id=area><div id=flash role=status></div><div class=heading><h1 id=title></h1><span id=scope class=badge></span></div><div id=content></div></div></main></div>
 <dialog id=manage></dialog>
 <script>
@@ -42,7 +42,7 @@ const panel=$('#content'), modal=$('#manage')
 let auth=location.hash.slice(1)||sessionStorage.arcadeAdmin||sessionStorage.admin||'',page='Overview',state,version=0,saving=false
 history.replaceState(null,'','/admin')
 const site=$('#site')
-site.value=sessionStorage.playerSite==='pc'?'pc':'phone'
+site.value='pc'
 const format=n=>Number(n).toLocaleString('en-IN')
 const game=k=>k==='jet'?'Jet':'Win Go '+({4:'30s',1:'1m',2:'3m',3:'5m'})[k]
 function el(tag,txt='',cls=''){

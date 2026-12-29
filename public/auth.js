@@ -40,7 +40,7 @@ async function submitLocal(){
  localStorage.setItem('tokenHeader','Bearer ')
  localStorage.setItem('number',phone)
  location.replace('/?home=1#/')
- }catch(error){fail('Local server unavailable. Try again.')}
+ }catch(error){fail(error.message.startsWith('HTTP ')?'Request failed ('+error.message+'). Reload the preview.':'Unable to reach the server. Check the preview and retry.')}
  finally{submitting=false}
 }
 function handleAuth(event){

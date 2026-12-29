@@ -1,6 +1,7 @@
 const apiPath='/deepanshu/api/webapi/'
 async function localCall(route,input={}){
  const response=await fetch(apiPath+route,{method:'POST',body:JSON.stringify(input)})
+ if(!response.ok)throw Error('HTTP '+response.status)
  return response.json()
 }
 const style=document.createElement('style')

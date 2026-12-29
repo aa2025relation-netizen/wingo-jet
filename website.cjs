@@ -255,9 +255,26 @@ setInterval(()=>settle(Date.now()),1000)
 const adminSessions=new Map()
 const ticket=randomBytes(24).toString('hex')
 let unused=true
+// Bolt assigns a different HTTPS hostname to each WebContainer preview.
+const localHosts=new Set(['localhost:8784','[::1]:8784','127.0.0.1:8784'])
+function previewHost(host){
+ return /^[a-z0-9-]+--8784--[a-z0-9-]+\.local-credentialless\.webcontainer-api\.io$/.test(host)
+}
+function acceptedHost(req){
+ const host=req.headers.host||''
+ return localHosts.has(host)||previewHost(host)
+}
+function sameSite(req){
+ const origin=req.headers.origin
+ if(!origin)return true
+ if(origin==='http://'+req.headers.host&&localHosts.has(req.headers.host))return true
+ if(!origin.startsWith('https://'))return false
+ const host=origin.slice(8)
+ return previewHost(host)&&(host===req.headers.host||localHosts.has(req.headers.host))
+}
 function admin(req,res,input,send){
  const key=(req.headers.authorization||'').replace(/^Bearer /,'')
- if(req.headers.origin&&!['http://[::1]:8784','http://localhost:8784'].includes(req.headers.origin))return res.writeHead(403).end()
+ if(!sameSite(req))return res.writeHead(403).end()
  if(key===adminKey&&req.headers['x-exchange']==='1'){
  const session=randomBytes(32).toString('hex')
  adminSessions.set(session,Date.now()+3600000)
@@ -394,6 +411,7 @@ function sessionCookie(req){
  return req.headers.cookie?.match(/(?:^|; *)practice=([a-f0-9]{64})(?:;|$)/)?.[1]
 }
 async function api(req,res,route){
+ if(!sameSite(req))return res.writeHead(403,{'Content-Type':'application/json'}).end(JSON.stringify({code:403,msg:'Open this site in its own preview.'}))
  const send=(data,code=0,msg='Succeed')=>{
  res.setHeader('Content-Type','application/json')
  res.end(JSON.stringify({data,code,msg,msgCode:code,serviceNowTime:new Date().toISOString()}))
@@ -408,7 +426,7 @@ async function api(req,res,route){
  if(route==='Logout'){
  sessions.delete(req.headers.cookie?.match(/practice=(\w+)/)?.[1])
  sessions.delete((req.headers.authorization||'').replace(/^Bearer /,''))
- res.setHeader('Set-Cookie','practice=; Max-Age=0; Path=/')
+ res.setHeader('Set-Cookie','practice=; Max-Age=0; Path=/'+(previewHost(req.headers.host)||req.headers.origin?.startsWith('https://')?'; Secure; SameSite=None; Partitioned':''))
  return send({})
  }
  if(route==='GetRegisterState'||route==='RegisterState'||route==='GetLoginSetting')return send({isInvitecode:'0',isSms:'0',registerMobile:'1',registerMobileState:'1',registerState:'1',registerEmailState:'0',isOpenRegisterSMS:'0',isOpenRegisterEmail:'0',hasRegisterCaptcha:'0'})
@@ -434,7 +452,9 @@ async function api(req,res,route){
  sessions.delete(sessionCookie(req))
  remember(token,row.id)
  setTimeout(()=>{sessions.delete(token);created.delete(token)},86400000).unref()
- res.setHeader('Set-Cookie','practice='+token+'; HttpOnly; SameSite=Strict; Max-Age=86400; Path=/')
+ const preview=previewHost(req.headers.host)||req.headers.origin?.startsWith('https://')
+ const attributes=preview?'; Secure; SameSite=None; Partitioned':'; SameSite=Strict'
+ res.setHeader('Set-Cookie','practice='+token+'; HttpOnly; Max-Age=86400; Path=/'+attributes)
  return send({token,tokenHeader:'Bearer ',refreshToken:token,expiresIn:86400,userId:row.id})
  }
  const id=authorized(sessionCookie(req))
@@ -530,7 +550,7 @@ async function api(req,res,route){
 
 const readAdapter=()=>fs.readFileSync(__dirname+'/jet-local.js','utf8')
 http.createServer((req,res)=>{
- if(!['[::1]:8784','localhost:8784'].includes(req.headers.host))return res.writeHead(403).end()
+ if(!acceptedHost(req))return res.writeHead(403).end()
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
  const url=new URL(req.url,'http://localhost')
@@ -551,7 +571,7 @@ http.createServer((req,res)=>{
  return api(req,res,url.pathname.split('/').pop().replace(/\.php$/,'')).catch(()=>res.writeHead(400).end())
  }
  if(url.pathname==='/data.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({v:'5.7.4',fr:30,ip:0,op:30,w:64,h:64,assets:[],layers:[]}))}
- if(url.pathname==='/admin'){res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');
+ if(url.pathname==='/admin'||url.pathname==='/admin/'){res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');
  res.setHeader('Content-Type','text/html')
  return res.end(fs.readFileSync(__dirname+'/console.html'))
  }
@@ -575,6 +595,7 @@ res.setHeader('Content-Security-Policy',"default-src 'self' data: blob: 'unsafe-
  res.setHeader('Content-Type',type)
  fs.createReadStream(file).on('error',()=>res.end()).pipe(res)
 }).listen(8784,'::1',()=>{
+ console.log('Ready on port 8784. Admin: /admin · Private sign-in key: admin-key.txt in the project root.')
  fs.writeFileSync(__dirname+'/open.txt','http://[::1]:8784/admin#'+ticket)
 })
 
