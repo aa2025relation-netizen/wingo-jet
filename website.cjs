@@ -277,7 +277,9 @@ let unused=true
 // ALLOWED_HOSTS lists the public domain(s) of a deployed copy, comma-separated.
 const localHosts=new Set(['localhost:8784','[::1]:8784','127.0.0.1:8784'])
 const localHost=host=>/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)
-const extraHosts=new Set((process.env.ALLOWED_HOSTS||'').split(',').map(h=>h.trim().toLowerCase()).filter(Boolean))
+const normalizeHost=value=>value.trim().toLowerCase().replace(/^https?:\/\//,'').replace(/\/$/,'')
+const extraHosts=new Set((process.env.ALLOWED_HOSTS||'').split(',').map(normalizeHost).filter(Boolean))
+if(process.env.RENDER_EXTERNAL_HOSTNAME)extraHosts.add(normalizeHost(process.env.RENDER_EXTERNAL_HOSTNAME))
 function previewHost(host){
  return /^[a-z0-9-]+--8784--[a-z0-9-]+\.local-credentialless\.webcontainer-api\.io$/.test(host)
 }
@@ -649,7 +651,7 @@ res.setHeader('Content-Security-Policy',"default-src 'self' data: blob: 'unsafe-
 })
 const port=Number(process.env.PORT)||8784
 server.listen(port,()=>{
- const base=(process.env.PUBLIC_URL||'http://localhost:'+port).replace(/\/$/,'')
+ const base=(process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:'+port).replace(/\/$/,'')
  console.log('Ready on port '+port+'. Admin: /admin · Private sign-in key: admin-key.txt in the project root.')
  fs.writeFileSync(__dirname+'/open.txt',base+'/admin#'+ticket)
 })

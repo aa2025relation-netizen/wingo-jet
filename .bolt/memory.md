@@ -32,25 +32,22 @@
 - Invalid entries and past-round forced results rejected server-side; admin changes recorded in audit log.
 - "Site mismatch. Restart the updated server." = admin page loaded from an older app copy; fix is refresh + re-sign-in via `open.txt`.
 - Verified end-to-end: forced Win Go number and Jet multiplier both work through the real game path; test data cleaned up.
-- **Bolt Publish not possible** (custom Node server, not static/Next.js); fake static build rejected for a money app.
-- **Deployment pivot (in progress):** server is now hosting-ready and verified:
-  - Listens on the host-assigned port (was fixed internal port).
-  - `ALLOWED_HOSTS` env setting allows the deployed domain; unknown hosts blocked; localhost allowed on any port for local testing.
-  - `DATA_DIR` env points the database at the host's persistent disk (`/data` mount) so balances/receipts survive restarts.
-  - `ADMIN_KEY` env can set the sign-in key from the hosting dashboard (key file isn't in GitHub); if unset, server generates one readable from logs.
+- **Bolt Publish not possible** (custom Node server); deployment pivoted to external hosting (Render/Railway).
+- **Deployment state:**
+  - Server listens on host-assigned port; `DATA_DIR` env points DB at persistent disk (`/data`).
+  - `ADMIN_KEY` env sets the sign-in key; if unset, server generates one readable from logs. Key file isn't in GitHub.
   - `PUBLIC_URL` makes `open.txt` point at the public URL.
-  - Deploy recipe given: Render or Railway, build `npm install`, start `npm start`, persistent disk at `/data`, then set `ALLOWED_HOSTS` after first deploy and restart.
-  - Render free tier sleeps after 15 idle min (~30s cold start); persistent disk is a small Render add-on, cheap/included on Railway. Direct (non-GitHub) deploys also possible.
-- Bolt has no terminal; user must push to GitHub themselves (assistant can't push).
-- Earlier Next.js+Supabase migration plan is superseded by external hosting; keep working version available at all times.
+  - Host allowlist: `ALLOWED_HOSTS` accepts hostnames or full URLs; unknown hosts → 403; localhost allowed on any port. Render's built-in `RENDER_EXTERNAL_HOSTNAME` (e.g. `wingo-jet.onrender.com`) is now auto-accepted, so no `ALLOWED_HOSTS` needed for the default Render URL — custom domains still require it.
+  - A past 403 on the Render URL was caused by empty/mismatched `ALLOWED_HOSTS`; fixed locally, but the running service must redeploy from GitHub to get it.
+  - Render free tier sleeps after ~15 idle min (~30s cold start); persistent disk cheap on Railway. Direct (non-GitHub) deploys possible.
+- Bolt has no terminal; user must push to GitHub themselves.
 - Everything stays virtual coins with "simulated" labels during testing — no real payments.
 
 ## Open questions & assumptions
 
-- **Awaiting user:** push repo to GitHub and deploy on Render/Railway; then set `ALLOWED_HOSTS` (+ `PUBLIC_URL`, optionally `ADMIN_KEY`, disk + `DATA_DIR`).
+- **Awaiting user:** push latest fix to GitHub so Render redeploys; verify `https://wingo-jet.onrender.com` loads without 403; optionally set `PUBLIC_URL`, `ADMIN_KEY`, disk + `DATA_DIR`.
 - Assume single admin operator; no role system beyond the key gate.
 - Bet/settlement logic for players (odds, payouts) not yet inspected in detail.
 - Deposit flow is manual receipt review; no automated payment verification assumed.
 - Whether forced results should apply retroactively or to multiple future rounds (currently one-shot only).
-- Preview server can stop after workspace restore; if admin actions fail, first check the port is actually serving.
 - On external hosting, `open.txt` sign-in pattern must work at the new domain; data persistence depends on chosen plan/disk.
