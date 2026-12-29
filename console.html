@@ -39,7 +39,7 @@ dialog label{display:grid;gap:6px;margin:15px 0}dialog input{width:100%}.danger{
 <script>
 const $=s=>document.querySelector(s)
 const panel=$('#content'), modal=$('#manage')
-let auth=location.hash.slice(1)||sessionStorage.arcadeAdmin||sessionStorage.admin||'',page='Overview',state,version=0,saving=false
+let auth=location.hash.slice(1)||sessionStorage.arcadeAdmin||sessionStorage.admin||'',page='Overview',state,version=0,saving=false,nextPick='4'
 history.replaceState(null,'','/admin')
 const site=$('#site')
 site.value='pc'
@@ -104,11 +104,13 @@ async function load(change){
  try{
  const response=await fetch('/deepanshu/api/webapi/admin',{method:change?'POST':'GET',headers:{Authorization:'Bearer '+auth,'X-Exchange':'1','X-Player-Site':current},body:change?JSON.stringify(change):undefined,signal:AbortSignal.timeout(10000)})
  if(serial!==version)return
- if(response.status===403||change?.action==='logout'){signOut();$('#notice').textContent=response.ok?'Signed out':'Check your admin key.';return}
+ if(response.status===403){signOut();$('#notice').textContent='Check your admin key.';return}
+ if(change?.action==='logout'){signOut();$('#notice').textContent='Signed out';return}
  if(!response.ok)throw Error('Could not load this player database')
  const answer=await response.json()
  if(answer.code)throw Error(answer.msg)
  if(answer.data.session){auth=sessionStorage.arcadeAdmin=answer.data.session;return load()}
+ if(change){saving=false;site.disabled=false;return load().then(()=>{$('#flash').textContent='Saved to '+site.selectedOptions[0].textContent})}
  if(answer.data.source!==current){
  if(!sessionStorage.mismatchReload){sessionStorage.mismatchReload='1';sessionStorage.removeItem('arcadeAdmin');sessionStorage.removeItem('admin');location.reload();return}
  sessionStorage.removeItem('mismatchReload')
@@ -429,6 +431,7 @@ function render(){
  if(page==='Next rounds'){
  const form=box('Set the next result'),pick=el('select')
  for(const [label,value] of [['Win Go 30s','4'],['Win Go 1min','1'],['Win Go 3min','2'],['Win Go 5min','3'],['Jet / Aviator','jet']]){const option=el('option',label);option.value=value;pick.append(option)}
+ pick.value=nextPick
  const issue=el('input'),result=el('input'),roundLabel=el('label','','')
  issue.type=result.type='number';issue.min='0';result.step='any'
  const hint=el('p','Win Go: number 0–9. Jet: crash multiplier like 2.50. The result is used the first time that round draws, then removed.')
@@ -445,7 +448,7 @@ function render(){
  roundLabel.textContent=jet?'Flight number':'Round number'
  hint.textContent=jet?'Next flight #'+issue.value+' · crash multiplier 1.01–100':'Round #'+issue.value+' · result 0–9'
  }
- pick.onchange=issue.oninput=refresh;refresh()
+ pick.onchange=()=>{nextPick=pick.value;refresh()};issue.oninput=refresh;refresh()
  const keepFresh=setInterval(()=>{
  if(!form.isConnected){clearInterval(keepFresh);return}
  const jet=pick.value==='jet'

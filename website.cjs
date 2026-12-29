@@ -303,7 +303,7 @@ function admin(req,res,input,send){
  const source=req.headers['x-player-site']||'pc'
  let selected
  try{ selected=store.playerStore(db,source) }catch(err){return send(null,1,err.message)}
- return respondAdmin(selected,source,req,res,input,send)
+ return respondAdmin(selected,source,req,res,input,(data,code,msg)=>send(code===0&&data?{...data,source}:data,code,msg))
 }
 function demoUntil(){
  const file=path.resolve(__dirname,'../../work/phone/kunal/end.txt')
