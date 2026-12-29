@@ -2,7 +2,13 @@ const http=require('http'),fs=require('fs'),path=require('path')
 const root=path.join(__dirname,'public')
 const mime={'.js':'application/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.woff2':'font/woff2','.json':'application/json','.webp':'image/webp','.ico':'image/x-icon','.gif':'image/gif','.mp3':'audio/mpeg'}
 const {DatabaseSync}=require('node:sqlite')
-const {randomBytes,scryptSync,timingSafeEqual}=require('crypto')
+const {randomBytes,timingSafeEqual}=require('crypto')
+// Bolt's native scrypt binding fails in WebContainers. Keep Node's default N/r/p
+// and the original UTF-8 salt representation so existing password hashes work.
+const {syncScrypt}=require('scrypt-js')
+function passwordHash(password,salt) {
+ return Buffer.from(syncScrypt(Buffer.from(password,'utf8'),Buffer.from(salt,'utf8'),16384,8,1,32))
+}
 const db=new DatabaseSync(__dirname+'/practice.sqlite')
 db.exec('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,salt TEXT,hash BLOB,coins INTEGER DEFAULT 1000, enabled INTEGER DEFAULT 1)')
 const sessions=new Map()
@@ -444,10 +450,10 @@ async function api(req,res,route){
  if(row)return send(null,1,'Already registered. Please log in.')
  if(password!==input.confirmPassword||!/[a-z]/i.test(password)||!/[0-9]/.test(password)||password.length<8)return send(null,1,'Use 8+ characters, letters and numbers, and confirm the password')
  const salt=randomBytes(16).toString('hex')
- db.prepare('INSERT INTO users(username,salt,hash) VALUES(?,?,?)').run(username,salt,scryptSync(password,salt,32))
+ db.prepare('INSERT INTO users(username,salt,hash) VALUES(?,?,?)').run(username,salt,passwordHash(password,salt))
  return send({registered:true},0,'Registered. Please log in.')
  }
- if(!row?.enabled||!timingSafeEqual(row.hash,scryptSync(password,row.salt,32)))return send(null,1,'Incorrect phone number or password')
+ if(!row?.enabled||!timingSafeEqual(row.hash,passwordHash(password,row.salt)))return send(null,1,'Incorrect phone number or password')
  const token=randomBytes(32).toString('hex')
  sessions.delete(sessionCookie(req))
  remember(token,row.id)
@@ -526,9 +532,9 @@ async function api(req,res,route){
  if(route==='LocalPassword'){
  if(!user||typeof input.old!=='string'||typeof input.next!=='string'||input.next.length<8||input.next.length>30)return send(null,1,'Check password length')
  const row=db.prepare('SELECT * FROM users WHERE id=?').get(id)
- if(!timingSafeEqual(row.hash,scryptSync(input.old,row.salt,32)))return send(null,1,'Incorrect password')
+ if(!timingSafeEqual(row.hash,passwordHash(input.old,row.salt)))return send(null,1,'Incorrect password')
  const salt=randomBytes(16).toString('hex')
- db.prepare('UPDATE users SET salt=?,hash=? WHERE id=?').run(salt,scryptSync(input.next,salt,32),id)
+ db.prepare('UPDATE users SET salt=?,hash=? WHERE id=?').run(salt,passwordHash(input.next,salt),id)
  for(const [key,uid] of sessions)if(uid===id&&key!==req.headers.cookie?.match(/practice=(\w+)/)?.[1])sessions.delete(key)
  return send({},0,'Password updated')
  }

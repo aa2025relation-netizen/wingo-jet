@@ -8,5 +8,8 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "dependencies": {
+    "scrypt-js": "3.0.1"
   }
 }
