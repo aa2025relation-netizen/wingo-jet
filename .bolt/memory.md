@@ -7,7 +7,7 @@
 
 ## Brand personality & voice
 
-- Not yet established; responses plain, step-by-step, reassurance-oriented; user frustration high.
+- Not yet established; responses plain, step-by-step, reassurance-oriented; user frustration high (corrections acknowledged directly).
 
 ## Visual design & UX direction
 
@@ -29,9 +29,11 @@
 - Server clearly rejects results for already-drawn rounds with explicit errors ("Round already drawing or finished" / "Pick a later flight").
 - Stored settings merge with defaults on read so existing settings survive new fields (migration-safe).
 - Invalid entries and past-round forced results are rejected server-side; all admin changes recorded in an audit log.
-- "Site mismatch. Restart the updated server." means the open admin page was loaded from an older app copy (e.g. after workspace restore or a server update); fix is refreshing the preview and re-signing in via `open.txt`.
+- "Site mismatch. Restart the updated server." means the open admin page was loaded from an older app copy; fix is refreshing the preview and re-signing in via `open.txt`.
 - Verified end-to-end: forced Win Go number and Jet crash multiplier both take effect through the real game path; test data cleaned up afterward.
-- Deployments require a `build` script in package.json; added one that syntax-checks the server files so deployment passes and broken code is caught early. App itself unchanged (plain Node server, no build output).
+- **Publishing is NOT possible for this app as built**: Bolt's Publish only supports static-file apps or Next.js; this is a custom Node server (game logic, admin, local database) with no build output. Error "Could not find a build output directory to publish" is inherent. The earlier added `build` script (syntax-check of server files) got past the first error but does not make publishing work.
+- Rejected approach: faking a static build output would publish a hollow site with no game/admin/deposits — unacceptable for a money app.
+- Two paths offered to user: (1) keep using preview URL as the live app (recommended for now), or (2) migrate to Next.js + server functions + Supabase (significant rewrite of rounds, wallets, admin, receipts) to make Publish work. Awaiting user's choice.
 
 ## Open questions & assumptions
 
@@ -40,3 +42,4 @@
 - Deposit flow is manual receipt review; no automated payment verification assumed.
 - Whether forced results should apply retroactively or to multiple future rounds (currently one-shot only).
 - Preview server can stop/be unavailable after workspace restore; if admin actions fail, first check whether the port is actually serving before debugging app logic.
+- Pending decision: stay on preview-only Node server vs. migrate to Next.js/Supabase for public publishing (see Decisions).
