@@ -47,14 +47,21 @@ for(const group of Object.values(games)){
 
 const {randomInt}=require('crypto')
 db.exec(`CREATE TABLE IF NOT EXISTS rounds(game TEXT, issue INTEGER, result INTEGER, PRIMARY KEY(game,issue));
+CREATE TABLE IF NOT EXISTS next_rounds(game TEXT, issue INTEGER, result INTEGER, PRIMARY KEY(game,issue));
 CREATE TABLE IF NOT EXISTS plays(id INTEGER PRIMARY KEY,uid INTEGER,game TEXT,issue INTEGER,choice TEXT,stake INTEGER,payout INTEGER,UNIQUE(uid,game,issue));`)
 const periods=Object.assign(Object.create(null),{4:30,1:60,2:180,3:300})
 const types=[4,1,2,3].map(typeID=>({typeID,typeName:'Win '+periods[typeID]+'s',intervalM:periods[typeID]/60,scope:'1|10|100|1000',betMultiple:'1|5|10|20|50|100',sort:typeID}))
 function round(game,issue){
  const saved=db.prepare('SELECT result FROM rounds WHERE game=? AND issue=?').get(game,issue)
  if(saved)return saved.result
- const value=game==='jet'?randomInt(120,601):randomInt(10)
+ const forced=db.prepare('SELECT result FROM next_rounds WHERE game=? AND issue=?').get(game,issue)
+ const c=config()
+ const value=forced?forced.result:game==='jet'?randomInt(Math.round(c.jetMin*100),Math.round(c.jetMax*100)+1):randomInt(10)
  db.prepare('INSERT INTO rounds VALUES(?,?,?)').run(game,issue,value)
+ if(forced){
+ db.prepare('DELETE FROM next_rounds WHERE game=? AND issue=?').run(game,issue)
+ audit('Forced result used',game+' #'+issue)
+ }
  return value
 }
 let cachedIssue=-1,options
@@ -229,8 +236,8 @@ function practice(route,input,id,send){
 }
 db.exec(`CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at TEXT DEFAULT CURRENT_TIMESTAMP, action TEXT, detail TEXT);
 CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY, settings TEXT)`)
-const defaults={countdown:8,countdownVolume:65,takeoffVolume:70,engineVolume:65,exitVolume:75}
-const config=()=>JSON.parse(db.prepare('SELECT settings FROM config WHERE id=1').get()?.settings||'null')||defaults
+const defaults={countdown:8,countdownVolume:65,takeoffVolume:70,engineVolume:65,exitVolume:75,jetMin:1.2,jetMax:6}
+const config=()=>({...defaults,...JSON.parse(db.prepare('SELECT settings FROM config WHERE id=1').get()?.settings||'null')||{}})
 const audit=(action,detail)=>db.prepare('INSERT INTO audit(action,detail) VALUES(?,?)').run(action,detail)
 db.exec('PRAGMA busy_timeout=4000; CREATE TABLE IF NOT EXISTS spins(id INTEGER PRIMARY KEY,uid INTEGER,day TEXT,prize INTEGER,created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(uid,day))')
 store.prepareStore(db)
@@ -339,8 +346,35 @@ function respondAdmin(db,source,req,res,input,send){
  }
  if(input.action==='readDeposit')return send({image:db.prepare('SELECT image FROM deposit_image WHERE id=1').get()?.image||''})
 
+ if(input.action==='nextRounds'&&req.method==='POST'){
+ db.exec('BEGIN IMMEDIATE')
+ try{
+ const target=String(input.game)
+ if(target!=='jet'&&!periods[target])throw Error('Unknown game')
+ const current=Math.floor(Date.now()/((periods[target]||24)*1000))
+ if(!Number.isSafeInteger(input.issue)||input.issue<current+(target==='jet'?1:0))throw Error(target==='jet'?'Pick a later flight':'Round already drawing or finished')
+ let result=input.result
+ if(target==='jet'){
+ if(!Number.isFinite(result)||result<1.01||result>100)throw Error('Crash multiplier must be 1.01–100')
+ result=Math.round(result*100)
+ }else{
+ if(!Number.isSafeInteger(result)||result<0||result>9)throw Error('Win Go result must be 0–9')
+ }
+ db.prepare('INSERT OR REPLACE INTO next_rounds(game,issue,result) VALUES(?,?,?)').run(target,input.issue,result)
+ audit('Next round set',target+' #'+input.issue+' → '+(target==='jet'?(result/100)+'×':result))
+ db.exec('COMMIT')
+ }catch(error){db.exec('ROLLBACK');return send(null,1,error.message)}
+ return send({saved:true})
+ }
+ if(input.action==='dropNext'&&req.method==='POST'){
+ if(typeof input.game!=='string'||!Number.isSafeInteger(input.issue))return send(null,1,'Invalid round')
+ db.prepare('DELETE FROM next_rounds WHERE game=? AND issue=?').run(input.game,input.issue)
+ audit('Next round removed',input.game+' #'+input.issue)
+ return send({saved:true})
+ }
 
- const config=()=>JSON.parse(db.prepare('SELECT settings FROM config WHERE id=1').get()?.settings||'null')||defaults
+
+ const config=()=>({...defaults,...JSON.parse(db.prepare('SELECT settings FROM config WHERE id=1').get()?.settings||'null')||{}})
  function checkCompleted(game,issue){
  const duration=periods[game]*1000
  const current=Math.floor(Date.now()/duration)
@@ -364,11 +398,15 @@ function respondAdmin(db,source,req,res,input,send){
  try{
  if(input.action==='settings'){
  const next={}
- for(const field of Object.keys(defaults)){
+ for(const field of ['countdown','countdownVolume','takeoffVolume','engineVolume','exitVolume']){
  const n=input[field]
  if(!Number.isInteger(n)||n<0||n>(field==='countdown'?8:100)||field==='countdown'&&n<3)throw Error('Invalid setting')
  next[field]=n
  }
+ const lo=input.jetMin,hi=input.jetMax
+ if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo<1.01||hi>100||lo>hi)throw Error('Crash range must be 1.01–100 with low ≤ high')
+ next.jetMin=Math.round(lo*100)/100
+ next.jetMax=Math.round(hi*100)/100
  db.prepare('INSERT OR REPLACE INTO config VALUES(1,?)').run(JSON.stringify(next))
  audit('Jet settings',JSON.stringify(next))
  }else{
@@ -410,7 +448,7 @@ function respondAdmin(db,source,req,res,input,send){
  const rounds=db.prepare("SELECT * FROM rounds WHERE issue < CASE WHEN game='jet' THEN ? ELSE ? END ORDER BY rowid DESC LIMIT 100").all(Math.floor(Date.now()/24000),Math.floor(Date.now()/30000)).filter(r=>r.issue<Math.floor(Date.now()/((periods[r.game]||24)*1000)))
  const pools=db.prepare('SELECT l.*,f.issue IS NOT NULL AS fixed FROM pool_log l LEFT JOIN fixed_rounds f ON f.issue=l.issue AND f.game=l.game ORDER BY l.rowid DESC LIMIT 100').all()
  const checks=rounds.filter(r=>periods[r.game]).map(r=>({...checkCompleted(r.game,r.issue),seconds:periods[r.game]}))
- return send({source,summary:store.summarize(db,now),demoEnd:source==='phone'?demoUntil():null,checks,pools,live,users,plays,rounds,audit:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),settings:config(),active:source==="pc"?sessions.size:null})
+ return send({source,summary:store.summarize(db,now),demoEnd:source==='phone'?demoUntil():null,checks,pools,live,users,plays,rounds,pending:db.prepare('SELECT * FROM next_rounds ORDER BY game,issue').all(),audit:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),settings:config(),active:source==="pc"?sessions.size:null})
 }
 
 function sessionCookie(req){

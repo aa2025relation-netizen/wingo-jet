@@ -183,7 +183,7 @@ function render(){
  if(!state)return
  panel.replaceChildren()
  $('nav').replaceChildren()
- for(const name of ['Overview','Players','Live rounds','Entries','Settlements','Round check','Jet settings','Deposit QR','Receipts','Audit log','Preview']){
+ for(const name of ['Overview','Players','Live rounds','Entries','Settlements','Round check','Next rounds','Jet settings','Deposit QR','Receipts','Audit log','Preview']){
  const tab=btn(name,()=>{page=name;render();if(page==='Live rounds')load()},name===page?'active':'')
  $('nav').append(tab)
  }
@@ -192,6 +192,7 @@ function render(){
  const {users,summary,rounds,plays,pools}=state
  if(page==='Overview'){
  const group=grid()
+ if(state.pending?.length){const warn=box('Forced results waiting');warn.append(el('p',state.pending.length+' round(s) will use a result you set: '+state.pending.map(r=>game(r.game)+' #'+r.issue).join(', ')))}
  metric(group,'Players',users.length,users.filter(u=>u.enabled).length+' enabled')
  metric(group,'Wallets',format(users.reduce((s,u)=>s+u.coins,0)),'Virtual coins in accounts')
  metric(group,'Active entries',format(summary.count.open),format(summary.count.pending)+' coins pending')
@@ -403,13 +404,52 @@ function render(){
  if(page==='Jet settings'){
  const section=box('Flight timing and audio'),payload={action:'settings'}
  for(const [k,num] of Object.entries(state.settings)){
+ if(k==='jetMin'||k==='jetMax')continue
  const row=el('label',k.replace(/([A-Z])/g,' $1').replace(/^./,x=>x.toUpperCase()),'range')
  const slider=el('input'),value=el('output')
  slider.type='range';slider.min=k==='countdown'?3:0;slider.max=k==='countdown'?8:100;slider.value=num
  slider.oninput=()=>{payload[k]=+slider.value;value.textContent=slider.value+(k==='countdown'?'s':'%')}
  slider.oninput();row.append(slider,value);section.append(row)
  }
+ const crash=box('Crash multiplier range · applies when a flight is not forced')
+ const lo=el('input'),hi=el('input')
+ lo.type=hi.type='number';lo.step=hi.step='0.01';lo.min='1.01';hi.min='1.01';hi.max='100'
+ lo.value=state.settings.jetMin;hi.value=state.settings.jetMax
+ payload.jetMin=state.settings.jetMin;payload.jetMax=state.settings.jetMax
+ const rangeHint=el('p','Random flights crash between these multipliers. Forced rounds override them.')
+ crash.append(rangeHint,add(el('label','Lowest crash'),lo),add(el('label','Highest crash'),hi))
+ lo.oninput=hi.oninput=()=>{payload.jetMin=lo.valueAsNumber;payload.jetMax=hi.valueAsNumber}
  section.append(btn('Apply next round',()=>load(payload),'accent'))
+ crash.append(btn('Save crash range',()=>load(payload),'accent'))
+ }
+ if(page==='Next rounds'){
+ const form=box('Set the next result'),pick=el('select')
+ for(const [label,value] of [['Win Go 30s','4'],['Win Go 1min','1'],['Win Go 3min','2'],['Win Go 5min','3'],['Jet / Aviator','jet']])pick.append(el('option',label,value))
+ const issue=el('input'),result=el('input')
+ issue.type=result.type='number';issue.min='0';result.step='any'
+ const hint=el('p','Win Go: number 0–9. Jet: crash multiplier like 2.50. The result is used the first time that round draws, then removed.')
+ const status=el('p','','danger')
+ status.setAttribute('role','alert')
+ const refresh=()=>{
+ const jet=pick.value==='jet'
+ const seconds=jet?24:({4:30,1:60,2:180,3:300})[pick.value]
+ const current=Math.floor(Date.now()/1000/seconds)
+ issue.min=jet?current+1:current
+ if(!issue.value||Number(issue.value)<Number(issue.min))issue.value=jet?current+1:current
+ result.placeholder=jet?'e.g. 2.50':'0–9'
+ result.min=jet?'1.01':'0';result.max=jet?'100':'9'
+ hint.textContent=jet?'Next flight #'+issue.value+' · crash multiplier 1.01–100':'Round #'+issue.value+' · result 0–9'
+ }
+ pick.onchange=issue.oninput=refresh;refresh()
+ form.append(add(el('label','Game'),pick),add(el('label',pick.value==='jet'?'Flight number':'Round number'),issue),add(el('label','Result'),result),hint,status,btn('Set result',()=>{
+ const n=pick.value==='jet'?result.valueAsNumber:Math.floor(result.valueAsNumber)
+ const ok=pick.value==='jet'?Number.isFinite(n)&&n>=1.01&&n<=100:Number.isSafeInteger(n)&&n>=0&&n<=9
+ if(!ok){status.textContent='Enter a valid result for this game.';return}
+ load({action:'nextRounds',game:pick.value,issue:issue.valueAsNumber,result:n})
+ },'accent'))
+ const list=box('Queued results')
+ if(!state.pending.length)list.append(el('p','No forced results. Rounds draw randomly within the crash range.'))
+ else table(list,['Game','Round','Forced result',''],state.pending.map(r=>[game(r.game),r.issue,r.game==='jet'?(r.result/100)+'×':r.result,btn('Remove',()=>load({action:'dropNext',game:r.game,issue:r.issue}))]))
  }
  if(page==='Audit log')table(box('Latest admin changes'),['Time (UTC)','Action','Details'],state.audit.map(a=>[a.at,a.action,a.detail]))
  if(page==='Preview'){
