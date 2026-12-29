@@ -24,13 +24,14 @@
 - Win Go forced result = exact number 0–9; Jet forced result = crash multiplier (e.g. 2.50).
 - Jet crash-range setting defines min/max for normal random flights; forced rounds override the range.
 - Round numbers derive from the clock (Jet every 24s, Win Go every 30s+); stale round numbers were a recurring bug. Mitigations shipped: Next rounds tab auto-ticks the round/flight number every second while open and silently jumps to the next round at click time on rollover.
-- Fixed save-flow bug: server replies previously didn't identify which site/database they belonged to, so the admin page misread every save response as a session error and reloaded the whole page (confirmation lost, page jump, queued results looked like no-ops). Now admin save responses echo the site, saves show "Saved to Project players" and refresh the list in place.
+- Fixed save-flow bug: server replies now echo the site, saves show "Saved to Project players" and refresh the list in place (previously responses were misread as session errors, causing page reloads and lost confirmations).
 - Next rounds game picker remembers last selection instead of resetting to Win Go 30s.
 - Server clearly rejects results for already-drawn rounds with explicit errors ("Round already drawing or finished" / "Pick a later flight").
 - Stored settings merge with defaults on read so existing settings survive new fields (migration-safe).
 - Invalid entries and past-round forced results are rejected server-side; all admin changes recorded in an audit log.
 - "Site mismatch. Restart the updated server." means the open admin page was loaded from an older app copy (e.g. after workspace restore or a server update); fix is refreshing the preview and re-signing in via `open.txt`.
 - Verified end-to-end: forced Win Go number and Jet crash multiplier both take effect through the real game path; test data cleaned up afterward.
+- Deployments require a `build` script in package.json; added one that syntax-checks the server files so deployment passes and broken code is caught early. App itself unchanged (plain Node server, no build output).
 
 ## Open questions & assumptions
 

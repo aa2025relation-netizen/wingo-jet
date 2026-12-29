@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
+    "build": "node --check website.cjs && node --check store.cjs && echo build ok",
     "start": "node website.cjs",
     "dev": "node website.cjs"
   },
