@@ -424,8 +424,8 @@ function render(){
  }
  if(page==='Next rounds'){
  const form=box('Set the next result'),pick=el('select')
- for(const [label,value] of [['Win Go 30s','4'],['Win Go 1min','1'],['Win Go 3min','2'],['Win Go 5min','3'],['Jet / Aviator','jet']])pick.append(el('option',label,value))
- const issue=el('input'),result=el('input')
+ for(const [label,value] of [['Win Go 30s','4'],['Win Go 1min','1'],['Win Go 3min','2'],['Win Go 5min','3'],['Jet / Aviator','jet']]){const option=el('option',label);option.value=value;pick.append(option)}
+ const issue=el('input'),result=el('input'),roundLabel=el('label','','')
  issue.type=result.type='number';issue.min='0';result.step='any'
  const hint=el('p','Win Go: number 0–9. Jet: crash multiplier like 2.50. The result is used the first time that round draws, then removed.')
  const status=el('p','','danger')
@@ -438,10 +438,11 @@ function render(){
  if(!issue.value||Number(issue.value)<Number(issue.min))issue.value=jet?current+1:current
  result.placeholder=jet?'e.g. 2.50':'0–9'
  result.min=jet?'1.01':'0';result.max=jet?'100':'9'
+ roundLabel.textContent=jet?'Flight number':'Round number'
  hint.textContent=jet?'Next flight #'+issue.value+' · crash multiplier 1.01–100':'Round #'+issue.value+' · result 0–9'
  }
  pick.onchange=issue.oninput=refresh;refresh()
- form.append(add(el('label','Game'),pick),add(el('label',pick.value==='jet'?'Flight number':'Round number'),issue),add(el('label','Result'),result),hint,status,btn('Set result',()=>{
+ form.append(add(el('label','Game'),pick),add(roundLabel,issue),add(el('label','Result'),result),hint,status,btn('Set result',()=>{
  const n=pick.value==='jet'?result.valueAsNumber:Math.floor(result.valueAsNumber)
  const ok=pick.value==='jet'?Number.isFinite(n)&&n>=1.01&&n<=100:Number.isSafeInteger(n)&&n>=0&&n<=9
  if(!ok){status.textContent='Enter a valid result for this game.';return}
