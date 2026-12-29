@@ -11,11 +11,11 @@
 
 ## Visual design & UX direction
 
-- Admin panel at `/admin` with tabs: Overview, Deposit QR, Receipts, Next rounds, plus per-game settings pages (Jet settings).
+- Admin panel at `/admin` (same preview URL as game, appended `/admin`) with sidebar tabs: Overview, Deposit QR, Receipts, Next rounds, plus per-game settings pages (Jet settings).
 - Deposit QR tab supports upload, preview, remove, drag-and-drop, and paste.
 - Receipts tab lists submitted deposit screenshots with amount/player name; each can be reviewed or rejected.
 - Overview page shows a warning banner when forced results are queued.
-- Admin sign-in uses a private key stored in `admin-key.txt` (keep out of chat; reference only).
+- Sign-in asks for the private admin key; a one-click sign-in link is saved in `open.txt` (URL ends in `/admin#<code>`). Key itself stays out of chat; reference file locations only.
 
 ## Decisions, constraints & rationale
 
@@ -26,10 +26,12 @@
 - Invalid entries and past-round forced results are rejected server-side.
 - All admin changes are recorded in an audit log.
 - Verified end-to-end: forced Win Go number and Jet crash multiplier both take effect through the real game path; test data cleaned up afterward.
+- Admin site confirmed serving correctly; it lives at `/admin` on the same preview URL rather than a separate address.
 
 ## Open questions & assumptions
 
 - Assume single admin operator; no role system beyond the key gate.
 - Bet/settlement logic for players (odds, payouts) not yet inspected in detail.
 - Deposit flow is manual receipt review; no automated payment verification assumed.
-- Whether forced results should also apply retroactively or to multiple future rounds (currently one round each) — per current design, one-shot only.
+- Whether forced results should also apply retroactively or to multiple future rounds (currently one-shot only).
+- If user still reports `/admin` failing, next step is diagnosing the preview link, not the app.
