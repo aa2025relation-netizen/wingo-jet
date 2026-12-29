@@ -9,7 +9,10 @@ const {syncScrypt}=require('scrypt-js')
 function passwordHash(password,salt) {
  return Buffer.from(syncScrypt(Buffer.from(password,'utf8'),Buffer.from(salt,'utf8'),16384,8,1,32))
 }
-const db=new DatabaseSync(__dirname+'/practice.sqlite')
+// DATA_DIR points at a persistent disk on hosting platforms; without it the
+// SQLite file sits next to the server as before.
+const dbFile=process.env.DATA_DIR?path.join(process.env.DATA_DIR,'practice.sqlite'):__dirname+'/practice.sqlite'
+const db=new DatabaseSync(dbFile)
 db.exec('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,salt TEXT,hash BLOB,coins INTEGER DEFAULT 1000, enabled INTEGER DEFAULT 1)')
 const sessions=new Map()
 const store=require('./store.cjs')
@@ -29,8 +32,10 @@ function authorized(token){
  }
  return uid
 }
-const adminKey=fs.existsSync(__dirname+'/admin-key.txt')?fs.readFileSync(__dirname+'/admin-key.txt','utf8').trim():randomBytes(32).toString('hex')
-fs.writeFileSync(__dirname+'/admin-key.txt',adminKey)
+// ADMIN_KEY lets hosting deployments pin the key from the dashboard (the file
+// is git-ignored, so a fresh deploy would otherwise generate a new one).
+const adminKey=process.env.ADMIN_KEY?.trim()||(fs.existsSync(__dirname+'/admin-key.txt')?fs.readFileSync(__dirname+'/admin-key.txt','utf8').trim():randomBytes(32).toString('hex'))
+if(!process.env.ADMIN_KEY)fs.writeFileSync(__dirname+'/admin-key.txt',adminKey)
 const read=file=>fs.readFileSync(path.join(root,file),'utf8')
 const icons=dir=>fs.readdirSync(path.join(root,'apiimages/BDGWin',dir)).filter(x=>x.startsWith(dir+'_')).map(x=>'/apiimages/BDGWin/'+dir+'/'+x)
 const categories=require('./GetGameCategoryList.json')
@@ -269,21 +274,24 @@ const adminSessions=new Map()
 const ticket=randomBytes(24).toString('hex')
 let unused=true
 // Bolt assigns a different HTTPS hostname to each WebContainer preview.
+// ALLOWED_HOSTS lists the public domain(s) of a deployed copy, comma-separated.
 const localHosts=new Set(['localhost:8784','[::1]:8784','127.0.0.1:8784'])
+const localHost=host=>/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)
+const extraHosts=new Set((process.env.ALLOWED_HOSTS||'').split(',').map(h=>h.trim().toLowerCase()).filter(Boolean))
 function previewHost(host){
  return /^[a-z0-9-]+--8784--[a-z0-9-]+\.local-credentialless\.webcontainer-api\.io$/.test(host)
 }
 function acceptedHost(req){
- const host=req.headers.host||''
- return localHosts.has(host)||previewHost(host)
+ const host=(req.headers.host||'').toLowerCase()
+ return localHosts.has(host)||localHost(host)||previewHost(host)||extraHosts.has(host)
 }
 function sameSite(req){
  const origin=req.headers.origin
  if(!origin)return true
  if(origin==='http://'+req.headers.host&&localHosts.has(req.headers.host))return true
  if(!origin.startsWith('https://'))return false
- const host=origin.slice(8)
- return previewHost(host)&&(host===req.headers.host||localHosts.has(req.headers.host))
+ const host=origin.slice(8).toLowerCase()
+ return host===(req.headers.host||'').toLowerCase()||previewHost(host)&&localHosts.has(req.headers.host)
 }
 function admin(req,res,input,send){
  const key=(req.headers.authorization||'').replace(/^Bearer /,'')
@@ -593,7 +601,7 @@ async function api(req,res,route){
 }
 
 const readAdapter=()=>fs.readFileSync(__dirname+'/jet-local.js','utf8')
-http.createServer((req,res)=>{
+const server=http.createServer((req,res)=>{
  if(!acceptedHost(req))return res.writeHead(403).end()
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
@@ -638,9 +646,12 @@ res.setHeader('Content-Security-Policy',"default-src 'self' data: blob: 'unsafe-
  }
  res.setHeader('Content-Type',type)
  fs.createReadStream(file).on('error',()=>res.end()).pipe(res)
-}).listen(8784,'::1',()=>{
- console.log('Ready on port 8784. Admin: /admin · Private sign-in key: admin-key.txt in the project root.')
- fs.writeFileSync(__dirname+'/open.txt','http://[::1]:8784/admin#'+ticket)
+})
+const port=Number(process.env.PORT)||8784
+server.listen(port,()=>{
+ const base=(process.env.PUBLIC_URL||'http://localhost:'+port).replace(/\/$/,'')
+ console.log('Ready on port '+port+'. Admin: /admin · Private sign-in key: admin-key.txt in the project root.')
+ fs.writeFileSync(__dirname+'/open.txt',base+'/admin#'+ticket)
 })
 
 
