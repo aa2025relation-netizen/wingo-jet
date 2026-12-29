@@ -1,0 +1,459 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Kunal · Studio</title>
+<style>
+:root{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:#182640;background:#f5f6fa;--ink:#12213b;--accent:#4959be;--gray:#62708a;--border:#dee4ef;--mint:#118264}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button,select,input{padding:9px 14px;border:1px solid var(--border);border-radius:9px;background:white;font-weight:550}button:hover{background:#edf0ff}button:disabled{opacity:.5;cursor:wait}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #97a7fa}
+button.accent,.active{background:var(--accent);color:white;border-color:transparent}.accent:hover{background:#30439f}a{color:var(--accent);text-decoration:none}h1{font-size:clamp(24px,3vw,32px);letter-spacing:-.8px}h2{font-size:18px;letter-spacing:-.4px}p,small{color:var(--gray)}small{font-size:12px}
+#sign{max-width:420px;width:94%;margin:13vh auto;background:white;padding:35px;border:1px solid var(--border);border-radius:22px;box-shadow:0 10px 44px #1324460b}
+.brand{display:flex;gap:12px;align-items:center;font:bold 19px system-ui;letter-spacing:-.6px;margin-bottom:31px}
+.brand i{display:grid;place-items:center;width:37px;height:37px;border-radius:12px;background:#645cdb;color:white;font:bold 22px system-ui}
+#sign input,#sign button{width:100%;margin:12px 0 4px;padding:12px}#sign label{display:block;margin-top:22px}
+#shell{display:grid;grid-template-columns:212px minmax(0,1fr);min-height:100vh}
+aside{background:#15213d;color:#fff;padding:28px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+aside .brand{margin-left:9px}nav{display:grid;gap:4px}nav button,aside a{background:transparent;border:none;text-align:left;color:#c8d2ea;padding:11px 14px;font-weight:500}
+nav button.active{background:#384a76;color:white;box-shadow:inset 3px 0 #93acff}nav button:hover{background:#27365a}
+aside a{display:block;margin-top:24px;font-size:13px}aside small{color:#98a9ca;display:block;padding:10px 14px}
+main{min-width:0}header,.line,.heading,.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{padding:15px 3vw;background:white;border-bottom:1px solid var(--border)}#sync{margin-right:auto}header button{font-size:13px}
+#area{max-width:1480px;margin:auto;padding:24px clamp(14px,3vw,48px)}.heading{justify-content:space-between;margin:6px 0 20px}
+.panel,.card{background:white;border:1px solid var(--border);border-radius:15px;padding:20px;min-width:0;box-shadow:0 2px 3px #15213d04}
+.panel{margin:15px 0;overflow:auto}.panel h2{margin-bottom:9px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(182px,100%),1fr));gap:13px;margin:15px 0}
+.card b{display:block;font-size:28px;letter-spacing:-.9px;margin:6px 0;font-variant-numeric:tabular-nums}.card:first-child{background:#242f59;color:white}.card:first-child p,.card:first-child small{color:#dce1fa}
+table{width:100%;text-align:left;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{padding:12px 10px;border-bottom:1px solid #edf0f5}th{font-size:12px;font-weight:600;color:#5a6a84;background:#f5f7fb}
+tr:last-child td{border:none}tr:hover td{background:#fafbff}td button{font-size:13px;padding:6px 10px;margin-right:4px}
+.badge{font-weight:600;padding:4px 9px;border-radius:20px;font-size:12px;background:#e0f6ed;color:#0b7556}
+.warn{background:#fff0e2;color:#98490c}.bad{background:#ffe5e8;color:#ae2641}.muted{color:var(--gray)}
+.toolbar{margin-bottom:12px}.toolbar input{max-width:100%;flex:1;min-width:145px}.toolbar button{margin-left:auto}
+progress{width:100%;height:9px;accent-color:#5b62d4;margin-top:10px}
+#flash{color:#b32648;font-weight:600}#notice{color:#b32648;padding:7px 0}
+dialog{width:min(96%,480px);border-radius:18px;padding:22px;border:1px solid var(--border);color:inherit;max-height:86vh;overflow:auto}dialog::backdrop{background:#0e173c85}
+dialog label{display:grid;gap:6px;margin:15px 0}dialog input{width:100%}.danger{color:#b32648}
+.range{display:grid;grid-template-columns:132px 1fr 55px;gap:10px;align-items:center;margin:21px 0}.range input{width:100%;padding:0;accent-color:var(--accent)}
+@media(max-width:790px){#shell{display:block}aside{height:auto;padding:12px 14px;z-index:4;position:relative}aside .brand{margin:0 0 10px;font-size:17px}aside .brand i{width:29px;height:29px}nav{display:flex;overflow:auto}nav button{white-space:nowrap;padding:9px 13px}aside small,aside a{display:none}header{padding:12px}#sync{width:100%;order:5}.grid{grid-template-columns:1fr 1fr;gap:9px}.card,.panel{padding:13px}.card b{font-size:22px}#area{padding-top:10px}.range{grid-template-columns:105px 1fr 46px}}
+</style>
+<form id=sign><div class=brand><i>K</i>Kunal Studio</div><h1>Admin sign in</h1><p>Manage this PC and the phone demo.</p><label>Admin key<input type=password required autocomplete=off placeholder="Enter your local key"></label><button class=accent>Sign in</button><div id=notice role=alert></div></form>
+<div hidden id=shell><aside><div class=brand><i>K</i>Kunal Studio</div><nav></nav><a href="/lobby" target=_blank rel=noopener>Open local site ↗</a><small>Virtual coins only</small></aside>
+<main><header><select aria-label="Player database" id=site><option value=phone>Phone demo</option><option value=pc>This PC</option></select><small id=sync></small><button id=refresh>Refresh</button><button id=logout>Sign out</button></header>
+<div id=area><div id=flash role=status></div><div class=heading><h1 id=title></h1><span id=scope class=badge></span></div><div id=content></div></div></main></div>
+<dialog id=manage></dialog>
+<script>
+const $=s=>document.querySelector(s)
+const panel=$('#content'), modal=$('#manage')
+let auth=location.hash.slice(1)||sessionStorage.arcadeAdmin||sessionStorage.admin||'',page='Overview',state,version=0,saving=false
+history.replaceState(null,'','/admin')
+const site=$('#site')
+site.value=sessionStorage.playerSite==='pc'?'pc':'phone'
+const format=n=>Number(n).toLocaleString('en-IN')
+const game=k=>k==='jet'?'Jet':'Win Go '+({4:'30s',1:'1m',2:'3m',3:'5m'})[k]
+function el(tag,txt='',cls=''){
+ const n=document.createElement(tag)
+ n.textContent=txt
+ if(cls)n.className=cls
+ return n
+}
+function add(p,...nodes){p.append(...nodes);return p}
+function btn(label,fn,cls=''){const n=el('button',label,cls);n.type='button';n.onclick=fn;return n}
+function badge(label,kind=''){return el('span',label,'badge '+kind)}
+function box(title){
+ const n=el('div','','panel')
+ if(title)n.append(el('h2',title))
+ panel.append(n)
+ return n
+}
+function grid(){const n=el('div','','grid');panel.append(n);return n}
+function metric(host,label,value,info){
+ const item=el('article','','card')
+ add(item,el('p',label),el('b',value),el('small',info))
+ host.append(item)
+ return item
+}
+function table(host,labels,rows){
+ const t=el('table'),head=el('tr')
+ labels.forEach(h=>head.append(el('th',h)))
+ t.append(add(el('thead'),head))
+ const body=el('tbody')
+ for(const row of rows){
+ const tr=el('tr')
+ for(const val of row){
+ const cell=el('td')
+ if(val instanceof Node)cell.append(val)
+ else cell.textContent=val??'—'
+ tr.append(cell)
+ }
+ body.append(tr)
+ }
+ t.append(body)
+ host.append(t)
+ if(!rows.length)host.append(el('p','No records for this view yet.'))
+}
+function signOut(){
+ auth=''
+ state=null
+ sessionStorage.removeItem('admin')
+ sessionStorage.removeItem('arcadeAdmin')
+ $('#shell').hidden=true
+ $('#sign').hidden=false
+ panel.replaceChildren()
+ modal.close()
+}
+async function load(change){
+ if(!auth||saving)return
+ const serial=++version
+ const current=site.value
+ if(change){saving=true;site.disabled=true}
+ try{
+ const response=await fetch('/deepanshu/api/webapi/admin',{method:change?'POST':'GET',headers:{Authorization:'Bearer '+auth,'X-Exchange':'1','X-Player-Site':current},body:change?JSON.stringify(change):undefined,signal:AbortSignal.timeout(10000)})
+ if(serial!==version)return
+ if(response.status===403||change?.action==='logout'){signOut();$('#notice').textContent=response.ok?'Signed out':'Check your admin key.';return}
+ if(!response.ok)throw Error('Could not load this player database')
+ const answer=await response.json()
+ if(answer.code)throw Error(answer.msg)
+ if(answer.data.session){auth=sessionStorage.arcadeAdmin=answer.data.session;return load()}
+ if(answer.data.source!==current)throw Error('Site mismatch. Restart the updated server.')
+ state=answer.data
+ $('#shell').hidden=false
+ $('#sign').hidden=true
+ $('#notice').textContent=''
+ $('#flash').textContent=change?'Saved to '+site.selectedOptions[0].textContent:''
+ $('#sync').textContent='Updated '+new Date().toLocaleTimeString()+(state.demoEnd?' · Demo '+(Date.parse(state.demoEnd)>Date.now()?'scheduled until '+new Date(state.demoEnd).toLocaleTimeString():'ended'):'')
+ modal.close()
+ render()
+ }catch(e){(modal.open?modal.querySelector('[role=alert]'):$('#sign').hidden?$('#flash'):$('#notice')).textContent=e.message}
+ finally{saving=false;site.disabled=false}
+}
+function players(){
+ const top=el('div','','toolbar')
+ const search=el('input')
+ search.type='search'
+ search.placeholder='Search ID, guest or last four digits'
+ const filter=el('select')
+ for(const label of ['All players','Registered','Guest','Disabled'])filter.append(el('option',label))
+ const list=box()
+ list.before(add(top,search,filter))
+ function draw(){
+ list.replaceChildren()
+ const players=state.users.filter(u=>[u.id,u.username,u.displayName].join(' ').toLowerCase().includes(search.value.toLowerCase())&&[true,!u.guest,u.guest,!u.enabled][filter.selectedIndex])
+ table(list,['UID','Name','Account','Balance','Status','Manage'],players.map(u=>['#'+u.id,u.displayName,u.username,format(u.coins),u.enabled?badge('Enabled'):badge('Disabled','bad'),btn('Manage',()=>editPlayer(u))]))
+ }
+ search.oninput=filter.onchange=draw
+ draw()
+}
+function editPlayer(u){
+ modal.replaceChildren()
+ const close=btn('Close',()=>modal.close())
+ modal.append(add(el('div','','heading'),el('h2',u.displayName+' · UID '+u.id),close),el('p',site.selectedOptions[0].textContent+' · '+u.username))
+ const coins=el('input'),reason=el('input'),after=el('p'),error=el('p','','danger')
+ error.setAttribute('role','alert')
+ const mode=el('select')
+ for(const label of ['Add coins','Deduct coins'])mode.append(el('option',label))
+ modal.append(add(el('label','Action'),mode))
+ const amount=()=>Number(coins.value)*(mode.selectedIndex?-1:1)
+ coins.type='number';coins.min=1;coins.max=10000;coins.placeholder='e.g. 50'
+ reason.maxLength=100;reason.placeholder='Reason for the audit log'
+ coins.oninput=()=>after.textContent=format(u.coins)+' → '+format(u.coins+amount())+' coins'
+ mode.onchange=coins.oninput
+ coins.oninput()
+ modal.append(add(el('label','Virtual coin adjustment'),coins),after,add(el('label','Reason'),reason),error,btn('Save adjustment',()=>{
+ const delta=amount()
+ if(Number(coins.value)<1||!Number.isSafeInteger(delta)||!delta||!reason.value.trim()||Math.abs(delta)>10000||u.coins+delta<0){error.textContent='Enter a valid adjustment and a reason.';return}
+ if(confirm('Confirm '+after.textContent+' for #'+u.id+' on '+site.selectedOptions[0].textContent+'?'))load({action:'coins',delta,previous:u.coins,reason:reason.value,id:u.id})
+ },'accent'),btn(u.enabled?'Disable access':'Enable access',()=>{
+ if(confirm('Change access for player #'+u.id+' on '+site.selectedOptions[0].textContent+'?'))load({id:u.id,enabled:!u.enabled})
+ },'danger'))
+ modal.append(el('h3','Recent coin changes'))
+ for(const a of u.history||[])modal.append(el('p',a.created+' UTC · '+(a.delta>0?'+':'')+a.delta+' → '+a.balance+' · '+a.reason))
+ modal.showModal()
+}
+function showPlays(limit){
+ const card=box(limit===8?'Latest entries':'Latest 200 entries')
+ const search=el('input')
+ if(limit!==8){search.placeholder='Search player ID, round, choice';card.append(search)}
+ const wrap=el('div');card.append(wrap)
+ const scope=el('select')
+ for(const label of ['All games','Jet / Aviator','Win Go'])scope.append(el('option',label))
+ if(limit!==8)card.insertBefore(scope,wrap)
+ const draw=()=>{
+ wrap.replaceChildren()
+ const records=state.plays.filter(p=>!scope.selectedIndex||(scope.selectedIndex===1)===(p.game==="jet")).filter(p=>[p.uid,p.game,p.choice,p.issue,p.username].join(' ').toLowerCase().includes(search.value.toLowerCase())).slice(0,limit)
+ table(wrap,['Player','Game','Round','Choice / exit','Result','Stake','Returned','Net','Rule'],records.map(p=>['#'+p.uid,game(p.game),p.issue,p.multiplier?(p.multiplier/100).toFixed(2)+'×':p.choice,p.result==null?'—':p.game==='jet'?(p.result/100).toFixed(2)+'×':p.result,p.stake,p.payout??'Pending',p.payout===null?'—':p.payout-p.stake,p.payout===null?'Pending':p.fixed?'Fixed':p.game==='jet'&&!p.multiplier&&p.payout===p.stake?'Refund':'Legacy']))
+ }
+ scope.onchange=search.oninput=draw;draw()
+}
+function render(){
+ if(!state)return
+ panel.replaceChildren()
+ $('nav').replaceChildren()
+ for(const name of ['Overview','Players','Live rounds','Entries','Settlements','Round check','Jet settings','Deposit QR','Receipts','Audit log','Preview']){
+ const tab=btn(name,()=>{page=name;render();if(page==='Live rounds')load()},name===page?'active':'')
+ $('nav').append(tab)
+ }
+ $('#title').textContent=page
+ $('#scope').textContent=site.selectedOptions[0].textContent
+ const {users,summary,rounds,plays,pools}=state
+ if(page==='Overview'){
+ const group=grid()
+ metric(group,'Players',users.length,users.filter(u=>u.enabled).length+' enabled')
+ metric(group,'Wallets',format(users.reduce((s,u)=>s+u.coins,0)),'Virtual coins in accounts')
+ metric(group,'Active entries',format(summary.count.open),format(summary.count.pending)+' coins pending')
+ metric(group,'Total returned',format(summary.count.paid),format(summary.count.entries)+' entries to date')
+ const games=box('Game activity')
+ table(games,['Game','Players','Entries','Coins entered'],summary.games.map(r=>[game(r.game),r.people,r.n,r.coins]))
+ showPlays(8)
+ }
+ if(page==='Players')players()
+ if(page==='Entries')showPlays(200)
+ if(page==='Live rounds'){
+ const group=grid(),rows=[]
+ metric(group,'Jet · #'+summary.jetIssue,summary.jet.coins+' coins',summary.jet.n+' pending entries')
+ for(const r of state.live){
+ const card=metric(group,game(r.game)+' · #'+r.issue,r.entries.length+' entries',r.remaining<=5?'Entry closed':(r.remaining-5)+'s to close')
+ const bar=el('progress');bar.max=r.seconds;bar.value=r.remaining
+ card.append(bar)
+ for(const p of r.entries)rows.push([game(r.game),r.issue,'#'+p.uid,p.choice,p.stake])
+ }
+ table(box('Current Win Go entries'),['Game','Round','Player','Selection','Stake'],rows)
+ }
+ if(page==='Settlements'){
+ table(box('Completed rounds'),['Game','Round','Staked','Paid','Staked − paid','Settlement'],pools.map(p=>[game(p.game),p.issue,p.total,p.paid,p.total-p.paid,p.fixed?badge('Fixed'):p.total===p.paid?badge(p.refunded?'Refund':'Balanced'):badge('Review','bad')]))
+ table(box('Completed results'),['Game','Round','Result'],rounds.map(r=>[game(r.game),r.issue,r.game==='jet'?(r.result/100).toFixed(2)+'×':r.result]))
+ }
+ if(page==='Round check'){
+ const host=box('Win Go reconciliation')
+ const pick=el('select')
+ for(const row of state.checks){const option=el('option',row.seconds+'s · #'+row.issue+' · '+row.status);pick.append(option)}
+ const result=el('div')
+ host.append(pick,result)
+ pick.onchange=()=>{
+ const r=state.checks[pick.selectedIndex]
+ result.replaceChildren()
+ if(!r){result.textContent='No completed round yet.';return}
+ add(result,'p','Saved number '+r.saved+' · Pool '+r.pool+' · '+r.status)
+ table(result,['Player','Choice','Stake','Expected','Recorded'],r.rows.map(p=>[p.uid,p.choice,p.stake,p.expected,p.payout]))
+ }
+ pick.onchange()
+ }
+ if(page==='Receipts'){
+ const current=site.value
+ const card=box('Deposit requests · '+site.selectedOptions[0].textContent)
+ const note=el('p','Loading requests…')
+ const list=el('div')
+ card.append(note,btn('Refresh requests',()=>render()),list)
+ async function receiptApi(action,id,status){
+ const response=await fetch('/deepanshu/api/webapi/admin',{method:'POST',headers:{Authorization:'Bearer '+auth,'X-Player-Site':current,'Content-Type':'application/json'},body:JSON.stringify({action,id,status}),signal:AbortSignal.timeout(15000)})
+ if(!response.ok)throw Error('Could not load receipts. Sign in and retry.')
+ const reply=await response.json()
+ if(reply.code||!reply.data)throw Error(reply.msg||'Request failed')
+ return reply.data
+ }
+ async function inspect(row){
+ if(!card.isConnected||current!==site.value)return
+ modal.replaceChildren()
+ modal.append(btn('Close',()=>modal.close()),el('h2','Request #'+row.id),el('p',site.selectedOptions[0].textContent+' · '+row.name+' · UID '+row.uid+' · ₹'+format(row.amount)))
+ const status=el('p','Opening screenshot…')
+ status.setAttribute('role','alert')
+ modal.append(status)
+ modal.showModal()
+ try{
+ const record=await receiptApi('proofImage',row.id)
+ if(!status.isConnected||!modal.open)return
+ const shot=el('img')
+ shot.alt='Player screenshot'
+ shot.style.cssText='display:block;width:100%;height:auto;border-radius:10px;margin-bottom:12px'
+ shot.src=record.image
+ status.textContent=record.status+' · Verify independently. Review does not adjust the balance.'
+ modal.append(shot)
+ if(record.status==='Pending'){
+ const review=async choice=>{
+ if(!confirm('Mark #'+row.id+' as '+choice+'?'))return
+ const buttons=modal.querySelectorAll('button')
+ buttons.forEach(b=>b.disabled=true)
+ try{
+ await receiptApi('reviewProof',row.id,choice)
+ modal.close()
+ if(card.isConnected)render()
+ }catch(e){status.textContent=e.message}
+ finally{buttons.forEach(b=>b.disabled=false)}
+ }
+ modal.append(btn('Mark reviewed',()=>review('Reviewed'),'accent'),btn('Request new screenshot',()=>review('Resubmit')))
+ }
+ }catch(e){status.textContent=e.message}
+ }
+ receiptApi('proofs').then(({rows})=>{
+ if(!card.isConnected)return
+ note.textContent=rows.length?rows.filter(r=>r.status==='Pending').length+' pending · Latest '+rows.length+' requests':'No screenshots submitted yet.'
+ table(list,['Request','Player','Amount','Submitted','Status','Screenshot'],rows.map(row=>['#'+row.id,row.name+' · UID '+row.uid,'₹'+format(row.amount),new Date(row.created).toLocaleString('en-IN'),row.status,btn('View',()=>inspect(row))]))
+ }).catch(e=>note.textContent=e.message)
+ }
+ if(page==='Deposit QR'){
+ const card=box('Deposit QR · '+site.selectedOptions[0].textContent)
+ const current=site.value
+ const sourceLabel=site.selectedOptions[0].textContent
+ const endpoint='/deepanshu/api/webapi/admin'
+ const status=el('p','Loading saved QR…')
+ status.setAttribute('role','status')
+ const preview=el('img')
+ preview.alt='Deposit QR preview'
+ preview.style.cssText='width:min(100%,300px);max-height:340px;object-fit:contain;background:white;margin:14px auto;display:none'
+ const picker=el('input')
+ picker.type='file'
+ picker.accept='image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp'
+ picker.setAttribute('aria-label','Choose QR image')
+ picker.style.cssText='max-width:100%;width:100%;box-sizing:border-box;background:white'
+ const drop=el('div')
+ drop.style.cssText='padding:16px;border:1px dashed #9caac4;border-radius:12px;margin:12px 0'
+ drop.append(el('p','Choose a QR screenshot, drop it here or paste with Ctrl + V.'),picker)
+ const save=btn('Save image',()=>publish(draft),'accent')
+ const remove=btn('Remove image',()=>{if(confirm('Remove the saved QR for '+sourceLabel+'?'))publish('')})
+ const actions=el('div','','toolbar')
+ actions.append(save,remove)
+ card.append(status,preview,drop,actions)
+ let saved='',draft='',busy=false,revision=0
+ const mounted=()=>card.isConnected&&site.value===current
+ function controls(){
+ picker.disabled=busy
+ save.disabled=busy||!draft
+ remove.disabled=busy||!saved
+ }
+ function show(image){
+ preview.style.display=image?'block':'none'
+ if(image)preview.src=image
+ else preview.removeAttribute('src')
+ }
+ async function requestImage(payload){
+ const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth,'X-Player-Site':current},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
+ if(response.status===403)throw Error('Admin session expired. Sign in again.')
+ if(response.status===413)throw Error('Image too large. Crop around the QR and retry.')
+ if(!response.ok)throw Error('Server returned '+response.status+'. Please retry.')
+ const result=await response.json()
+ if(result.code||!result.data)throw Error(result.msg||'Could not load settings.')
+ return result.data
+ }
+ async function publish(image){
+ if(!mounted()||busy||image===undefined)return
+ busy=true
+ controls()
+ site.disabled=true
+ status.textContent='Saving…'
+ try{
+ await requestImage({action:'depositImage',image})
+ const latest=await requestImage({action:'readDeposit'})
+ if(latest.image!==image)throw Error('Saved image could not be verified. Refresh and check.')
+ saved=image
+ draft=''
+ picker.value=''
+ show(saved)
+ status.textContent=(image?'Image saved and verified for ':'Image removed from ')+sourceLabel+'.'
+ }catch(e){status.textContent=e.message}
+ finally{busy=false;site.disabled=false;controls()}
+ }
+ async function choose(file){
+ if(!file||busy||!mounted())return
+ const seq=++revision
+ draft=''
+ controls()
+ status.textContent='Preparing preview…'
+ const url=URL.createObjectURL(file)
+ try{
+ if(file.size>20*1024*1024)throw Error('Choose an image below 20 MB.')
+ const img=new Image()
+ img.src=url
+ await img.decode()
+ if(seq!==revision)return
+ const canvas=document.createElement('canvas')
+ const ctx=canvas.getContext('2d')
+ for(const size of [1200,960,768,640,512,400,320]){
+ const ratio=Math.min(1,size/Math.max(img.naturalWidth,img.naturalHeight))
+ canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio))
+ canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio))
+ ctx.fillStyle='#fff'
+ ctx.fillRect(0,0,canvas.width,canvas.height)
+ ctx.drawImage(img,0,0,canvas.width,canvas.height)
+ const png=canvas.toDataURL('image/png')
+ if(png.length<=715000){draft=png;break}
+ }
+ if(!draft)throw Error('Please crop the screenshot around the QR.')
+ show(draft)
+ status.textContent='Preview ready. Click Save image to publish on '+sourceLabel+'.'
+ }catch(e){
+ show(saved)
+ status.textContent=e.name==='EncodingError'?'Cannot read this image. Use a PNG or JPG screenshot.':e.message
+ }finally{URL.revokeObjectURL(url);controls()}
+ }
+ picker.onchange=()=>choose(picker.files[0])
+ drop.ondragover=e=>e.preventDefault()
+ drop.ondrop=e=>{e.preventDefault();choose(e.dataTransfer.files[0])}
+ const paste=e=>{
+ const image=Array.from(e.clipboardData.files).find(file=>file.type.startsWith('image/'))
+ if(image&&mounted()){e.preventDefault();choose(image)}
+ }
+ document.addEventListener('paste',paste)
+ const detach=new MutationObserver(()=>{
+ if(!card.isConnected){document.removeEventListener('paste',paste);detach.disconnect()}
+ })
+ detach.observe(panel,{childList:true})
+ controls()
+ requestImage({action:'readDeposit'}).then(data=>{
+ if(!mounted()||revision)return
+ saved=data.image
+ show(saved)
+ status.textContent=saved?'Current QR for '+sourceLabel:'No QR saved for '+sourceLabel
+ controls()
+ }).catch(e=>{if(!revision)status.textContent=e.message})
+ }
+ if(page==='Jet settings'){
+ const section=box('Flight timing and audio'),payload={action:'settings'}
+ for(const [k,num] of Object.entries(state.settings)){
+ const row=el('label',k.replace(/([A-Z])/g,' $1').replace(/^./,x=>x.toUpperCase()),'range')
+ const slider=el('input'),value=el('output')
+ slider.type='range';slider.min=k==='countdown'?3:0;slider.max=k==='countdown'?8:100;slider.value=num
+ slider.oninput=()=>{payload[k]=+slider.value;value.textContent=slider.value+(k==='countdown'?'s':'%')}
+ slider.oninput();row.append(slider,value);section.append(row)
+ }
+ section.append(btn('Apply next round',()=>load(payload),'accent'))
+ }
+ if(page==='Audit log')table(box('Latest admin changes'),['Time (UTC)','Action','Details'],state.audit.map(a=>[a.at,a.action,a.detail]))
+ if(page==='Preview'){
+ const panel=box('Win Go · Offline preview')
+ add(panel,'p','Test the countdown and colour display without affecting live rounds.')
+ const number=add(panel,'select')
+ for(const name of ['Random','Big','Small',0,1,2,3,4,5,6,7,8,9])number.append(el('option',name))
+ const time=add(panel,'input')
+ time.type='number';time.min=1;time.max=300;time.value=8;time.setAttribute('aria-label','Seconds')
+ const result=add(panel,'h2','Select a number and duration in seconds.')
+ let interval
+ const run=btn('Start preview',()=>{
+ const duration=time.valueAsNumber
+ if(!Number.isInteger(duration)||duration<1||duration>300){result.textContent='Choose 1–300 seconds';return}
+ const end=Date.now()+duration*1000
+ const v=number.value
+ const n=v==='Random'?Math.floor(Math.random()*10):v==='Big'?Math.floor(Math.random()*5)+5:v==='Small'?Math.floor(Math.random()*5):Number(v)
+ run.disabled=time.disabled=number.disabled=true
+ function tick(){
+ const remaining=Math.ceil((end-Date.now())/1000)
+ if(!panel.isConnected||remaining<=0){
+ reset()
+ result.textContent=n+' · '+(n>=5?'Big':'Small')+' · '+(n%2?'Green':'Red')+(n%5===0?' + Violet':'')
+ }else result.textContent=remaining+'s left'
+ }
+ interval=setInterval(tick,200);tick()
+ },'accent')
+ function reset(){clearInterval(interval);run.disabled=time.disabled=number.disabled=false}
+ panel.append(run,btn('Cancel',()=>{reset();result.textContent='Cancelled'}))
+ }
+}
+$('#sign').onsubmit=e=>{e.preventDefault();auth=$('#sign input').value.trim();$('#sign input').value='';load()}
+$('#refresh').onclick=()=>load()
+$('#logout').onclick=()=>load({action:'logout'})
+site.onchange=()=>{
+ if(saving)return
+ sessionStorage.playerSite=site.value
+ state=null
+ panel.replaceChildren()
+ $('#scope').textContent=site.selectedOptions[0].textContent
+ $('#flash').textContent='Loading…'
+ load()
+}
+setInterval(()=>{if(auth&&!saving&&!document.hidden&&!modal.open&&(page==='Live rounds'||page==='Overview'))load()},3500)
+if(auth)load()
+</script></html>
+

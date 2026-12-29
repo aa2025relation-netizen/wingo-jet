@@ -1,0 +1,12 @@
+{
+  "name": "two-game-local-reference",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node website.cjs",
+    "dev": "node website.cjs"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
