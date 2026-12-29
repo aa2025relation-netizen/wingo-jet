@@ -109,7 +109,11 @@ async function load(change){
  const answer=await response.json()
  if(answer.code)throw Error(answer.msg)
  if(answer.data.session){auth=sessionStorage.arcadeAdmin=answer.data.session;return load()}
- if(answer.data.source!==current)throw Error('Site mismatch. Restart the updated server.')
+ if(answer.data.source!==current){
+ if(!sessionStorage.mismatchReload){sessionStorage.mismatchReload='1';sessionStorage.removeItem('arcadeAdmin');sessionStorage.removeItem('admin');location.reload();return}
+ sessionStorage.removeItem('mismatchReload')
+ throw Error('This page is out of date. Close the admin tab, reopen '+location.origin+'/admin and sign in again.')
+ }
  state=answer.data
  $('#shell').hidden=false
  $('#sign').hidden=true
