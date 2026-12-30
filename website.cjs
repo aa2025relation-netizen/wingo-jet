@@ -256,6 +256,82 @@ db.exec(`CREATE TABLE IF NOT EXISTS wallet_proofs(
 CREATE INDEX IF NOT EXISTS proofs_by_player ON wallet_proofs(uid,id);`)
 
 db.exec('CREATE TABLE IF NOT EXISTS player_names(uid INTEGER PRIMARY KEY, name TEXT NOT NULL)')
+// --- Cloud mirror: every data change is copied to Supabase so nothing is lost
+// on hosts without a persistent disk. When the local file starts empty (fresh
+// deploy), it is rebuilt from the cloud copy before the server accepts traffic.
+const sbUrl=(process.env.SUPABASE_URL||'').replace(/\/$/,'')
+const sbKey=process.env.SUPABASE_SERVICE_ROLE_KEY||''
+const sbReady=!!(sbUrl&&sbKey)
+const sbHeaders=()=>({apikey:sbKey,Authorization:'Bearer '+sbKey,'Content-Type':'application/json'})
+const mirrorTables=['users','sessions','deposit_image','wallet_proofs','config','player_names','plays','adjustments','spins','audit','revocations','exits','rounds','next_rounds','fixed_rounds','pool_log']
+db.exec("CREATE TABLE IF NOT EXISTS mirror_queue(seq INTEGER PRIMARY KEY AUTOINCREMENT,tbl TEXT NOT NULL,rid INTEGER NOT NULL,op TEXT NOT NULL DEFAULT 'put')")
+for(const t of mirrorTables){
+ db.exec(`CREATE TRIGGER IF NOT EXISTS mirror_${t}_i AFTER INSERT ON "${t}" BEGIN INSERT INTO mirror_queue(tbl,rid) VALUES('${t}',rowid); END;
+ CREATE TRIGGER IF NOT EXISTS mirror_${t}_u AFTER UPDATE ON "${t}" BEGIN INSERT INTO mirror_queue(tbl,rid) VALUES('${t}',rowid); END;
+ CREATE TRIGGER IF NOT EXISTS mirror_${t}_d AFTER DELETE ON "${t}" BEGIN INSERT INTO mirror_queue(tbl,rid,op) VALUES('${t}',rowid,'del'); END`)
+}
+const blobOut=value=>value instanceof Uint8Array?{__blob:Buffer.from(value).toString('hex')}:value
+const blobIn=value=>value&&typeof value==='object'&&value.__blob?Buffer.from(value.__blob,'hex'):value
+const serialize=row=>{const out={};for(const [k,v] of Object.entries(row))out[k]=blobOut(v);return out}
+async function mirrorPut(rows){
+ const res=await fetch(sbUrl+'/rest/v1/mirror_rows?on_conflict=tbl,rid',{method:'POST',headers:{...sbHeaders(),Prefer:'resolution=merge-deduplicate'},body:JSON.stringify(rows.map(r=>({tbl:r.tbl,rid:r.rid,data:r.data})))})
+ if(!res.ok)throw Error('mirror push HTTP '+res.status+' '+(await res.text()))
+}
+async function mirrorDel(items){
+ for(const q of items){
+ const res=await fetch(sbUrl+`/rest/v1/mirror_rows?tbl=eq.${q.tbl}&rid=eq.${q.rid}`,{method:'DELETE',headers:sbHeaders()})
+ if(!res.ok)throw Error('mirror delete HTTP '+res.status)
+ }
+}
+async function mirrorSync(){
+ if(!sbReady)return
+ try{
+ const batch=db.prepare('SELECT seq,tbl,rid,op FROM mirror_queue ORDER BY seq LIMIT 400').all()
+ if(!batch.length)return
+ const lastSeq=batch[batch.length-1].seq
+ const puts=[],dels=[],seen=new Set()
+ for(const q of batch){
+ if(q.op==='del'){dels.push(q);continue}
+ const key=q.tbl+':'+q.rid
+ if(seen.has(key))continue
+ seen.add(key)
+ const row=db.prepare(`SELECT * FROM "${q.tbl}" WHERE rowid=?`).get(q.rid)
+ if(row)puts.push({tbl:q.tbl,rid:q.rid,data:serialize(row)})
+ else dels.push({...q,op:'del'})
+ }
+ if(puts.length)await mirrorPut(puts)
+ if(dels.length)await mirrorDel(dels)
+ db.prepare('DELETE FROM mirror_queue WHERE seq<=?').run(lastSeq)
+ }catch(err){console.log('Cloud mirror push failed:',err.message)}
+}
+async function mirrorRestore(){
+ if(!sbReady)return
+ try{
+ const all=[]
+ let offset=0,page
+ do{
+ const res=await fetch(sbUrl+`/rest/v1/mirror_rows?select=tbl,rid,data&order=tbl.asc,rid.asc&limit=1000&offset=${offset}`,{headers:sbHeaders()})
+ if(!res.ok)throw Error('HTTP '+res.status)
+ page=await res.json()
+ all.push(...page)
+ offset+=1000
+ }while(page.length===1000)
+ if(db.prepare('SELECT COUNT(*) n FROM users').get().n){console.log('Cloud mirror: local data intact, cloud copy has '+all.length+' rows');return}
+ if(!all.length)return
+ db.exec('BEGIN IMMEDIATE')
+ try{
+ for(const r of all){
+ const data=Object.fromEntries(Object.entries(r.data).map(([k,v])=>[k,blobIn(v)]))
+ const cols=Object.keys(data)
+ db.prepare(`INSERT OR REPLACE INTO "${r.tbl}"(rowid,${cols.map(c=>'"'+c+'"').join(',')}) VALUES(${cols.map(()=>'?').join(',')})`).run(r.rid,...cols.map(c=>data[c]))
+ }
+ db.exec('COMMIT')
+ db.exec('DELETE FROM mirror_queue')
+ console.log('Cloud mirror: restored '+all.length+' rows from the cloud copy')
+ }catch(err){db.exec('ROLLBACK');throw err}
+ }catch(err){console.log('Cloud mirror restore failed:',err.message)}
+}
+setInterval(mirrorSync,5000)
 atomic(()=>{
  for(const u of db.prepare('SELECT id FROM users WHERE coins IS NULL').all()){
  const adjustment=db.prepare("SELECT detail FROM audit WHERE action='Practice coins' AND detail LIKE ?").all('#'+u.id+' · %').reduce((sum,row)=>sum+Number(row.detail.split(' · ')[1]),0)
@@ -656,11 +732,15 @@ res.setHeader('Content-Security-Policy',"default-src 'self' data: blob: 'unsafe-
  fs.createReadStream(file).on('error',()=>res.end()).pipe(res)
 })
 const port=Number(process.env.PORT)||8784
-server.listen(port,()=>{
+;(async()=>{
+ if(sbReady){console.log('Cloud mirror on: data is copied to Supabase and restored after restarts.')
+ await mirrorRestore()}
+ server.listen(port,()=>{
  const base=(process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:'+port).replace(/\/$/,'')
  console.log('Ready on port '+port+'. Admin: /admin · Private sign-in key: admin-key.txt in the project root.')
  fs.writeFileSync(__dirname+'/open.txt',base+'/admin#'+ticket)
-})
+ })
+})()
 
 
 
