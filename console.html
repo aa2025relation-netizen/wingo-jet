@@ -425,8 +425,22 @@ function render(){
  const rangeHint=el('p','Random flights crash between these multipliers. Forced rounds override them.')
  crash.append(rangeHint,add(el('label','Lowest crash'),lo),add(el('label','Highest crash'),hi))
  lo.oninput=hi.oninput=()=>{payload.jetMin=lo.valueAsNumber;payload.jetMax=hi.valueAsNumber}
+ const bonus=box('Bonus amounts · applies to new sign-ups and daily wheel')
+ bonus.style.cssText='display:grid;gap:10px'
+ const reg=el('input'),spinLo=el('input'),spinHi=el('input')
+ reg.type=spinLo.type=spinHi.type='number';reg.min=spinLo.min='0';spinHi.min='1';reg.max='1000000';spinLo.max=spinHi.max='10000'
+ reg.value=state.settings.registerBonus??1000
+ spinLo.value=state.settings.spinMin??1
+ spinHi.value=state.settings.spinMax??8
+ payload.registerBonus=reg.valueAsNumber;payload.spinMin=spinLo.valueAsNumber;payload.spinMax=spinHi.valueAsNumber
+ const bonusHint=el('p','Welcome bonus: coins a brand-new account starts with. Daily bonus: the wheel pays a random amount between the low and high values.')
+ reg.oninput=()=>payload.registerBonus=reg.valueAsNumber
+ const pair=()=>{payload.spinMin=spinLo.valueAsNumber;payload.spinMax=spinHi.valueAsNumber}
+ spinLo.oninput=spinHi.oninput=pair
+ bonus.append(bonusHint,add(el('label','Welcome bonus for new players'),reg),add(el('label','Daily wheel lowest amount'),spinLo),add(el('label','Daily wheel highest amount'),spinHi))
  section.append(btn('Apply next round',()=>load(payload),'accent'))
  crash.append(btn('Save crash range',()=>load(payload),'accent'))
+ bonus.append(btn('Save bonus amounts',()=>load(payload),'accent'))
  }
  if(page==='Next rounds'){
  const form=box('Set the next result'),pick=el('select')

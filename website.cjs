@@ -14,23 +14,23 @@ function passwordHash(password,salt) {
 const dbFile=process.env.DATA_DIR?path.join(process.env.DATA_DIR,'practice.sqlite'):__dirname+'/practice.sqlite'
 const db=new DatabaseSync(dbFile)
 db.exec('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,salt TEXT,hash BLOB,coins INTEGER DEFAULT 1000, enabled INTEGER DEFAULT 1)')
-const sessions=new Map()
 const store=require('./store.cjs')
-const created=new Map()
+// Sessions live in SQLite so logins survive server restarts and hosting sleeps.
+const SESSION_MS=30*86400000
+db.exec('CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL,created INTEGER NOT NULL)')
 function remember(token,id){
- sessions.set(token,id)
- created.set(token,Date.now())
+ db.prepare('INSERT OR REPLACE INTO sessions(token,uid,created) VALUES(?,?,?)').run(token,id,Date.now())
+ db.prepare('DELETE FROM sessions WHERE created<?').run(Date.now()-SESSION_MS)
 }
 function authorized(token){
- const uid=sessions.get(token)
- if(!uid)return
- const row=db.prepare('SELECT u.enabled,r.cut FROM users u LEFT JOIN revocations r ON u.id=r.uid WHERE u.id=?').get(uid)
- if(!row?.enabled||row.cut>=created.get(token)){
- sessions.delete(token)
- created.delete(token)
+ if(!token)return
+ const row=db.prepare('SELECT s.uid AS uid,s.created AS created,u.enabled AS enabled,r.cut AS cut FROM sessions s JOIN users u ON u.id=s.uid LEFT JOIN revocations r ON r.uid=u.id WHERE s.token=?').get(token)
+ if(!row)return
+ if(!row.enabled||row.cut>=row.created||row.created<Date.now()-SESSION_MS){
+ db.prepare('DELETE FROM sessions WHERE token=?').run(token)
  return
  }
- return uid
+ return row.uid
 }
 // ADMIN_KEY lets hosting deployments pin the key from the dashboard (the file
 // is git-ignored, so a fresh deploy would otherwise generate a new one).
@@ -241,7 +241,7 @@ function practice(route,input,id,send){
 }
 db.exec(`CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at TEXT DEFAULT CURRENT_TIMESTAMP, action TEXT, detail TEXT);
 CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY, settings TEXT)`)
-const defaults={countdown:8,countdownVolume:65,takeoffVolume:70,engineVolume:65,exitVolume:75,jetMin:1.2,jetMax:6}
+const defaults={countdown:8,countdownVolume:65,takeoffVolume:70,engineVolume:65,exitVolume:75,jetMin:1.2,jetMax:6,registerBonus:1000,spinMin:1,spinMax:8}
 const config=()=>({...defaults,...JSON.parse(db.prepare('SELECT settings FROM config WHERE id=1').get()?.settings||'null')||{}})
 const audit=(action,detail)=>db.prepare('INSERT INTO audit(action,detail) VALUES(?,?)').run(action,detail)
 db.exec('PRAGMA busy_timeout=4000; CREATE TABLE IF NOT EXISTS spins(id INTEGER PRIMARY KEY,uid INTEGER,day TEXT,prize INTEGER,created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(uid,day))')
@@ -413,6 +413,11 @@ function respondAdmin(db,source,req,res,input,send){
  if(!Number.isInteger(n)||n<0||n>(field==='countdown'?8:100)||field==='countdown'&&n<3)throw Error('Invalid setting')
  next[field]=n
  }
+ if(!Number.isSafeInteger(input.registerBonus)||input.registerBonus<0||input.registerBonus>1000000)throw Error('Welcome bonus must be 0–10,00,000')
+ next.registerBonus=input.registerBonus
+ if(!Number.isSafeInteger(input.spinMin)||!Number.isSafeInteger(input.spinMax)||input.spinMin<1||input.spinMin>input.spinMax||input.spinMax>10000)throw Error('Daily bonus range must be 1–10,000 with low ≤ high')
+ next.spinMin=input.spinMin
+ next.spinMax=input.spinMax
  const lo=input.jetMin,hi=input.jetMax
  if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo<1.01||hi>100||lo>hi)throw Error('Crash range must be 1.01–100 with low ≤ high')
  next.jetMin=Math.round(lo*100)/100
@@ -458,7 +463,7 @@ function respondAdmin(db,source,req,res,input,send){
  const rounds=db.prepare("SELECT * FROM rounds WHERE issue < CASE WHEN game='jet' THEN ? ELSE ? END ORDER BY rowid DESC LIMIT 100").all(Math.floor(Date.now()/24000),Math.floor(Date.now()/30000)).filter(r=>r.issue<Math.floor(Date.now()/((periods[r.game]||24)*1000)))
  const pools=db.prepare('SELECT l.*,f.issue IS NOT NULL AS fixed FROM pool_log l LEFT JOIN fixed_rounds f ON f.issue=l.issue AND f.game=l.game ORDER BY l.rowid DESC LIMIT 100').all()
  const checks=rounds.filter(r=>periods[r.game]).map(r=>({...checkCompleted(r.game,r.issue),seconds:periods[r.game]}))
- return send({source,summary:store.summarize(db,now),demoEnd:source==='phone'?demoUntil():null,checks,pools,live,users,plays,rounds,pending:db.prepare('SELECT * FROM next_rounds ORDER BY game,issue').all(),audit:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),settings:config(),active:source==="pc"?sessions.size:null})
+ return send({source,summary:store.summarize(db,now),demoEnd:source==='phone'?demoUntil():null,checks,pools,live,users,plays,rounds,pending:db.prepare('SELECT * FROM next_rounds ORDER BY game,issue').all(),audit:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),settings:config(),active:source==="pc"?db.prepare('SELECT COUNT(*) n FROM sessions WHERE created>?').get(now-86400000).n:null})
 }
 
 function sessionCookie(req){
@@ -478,8 +483,7 @@ async function api(req,res,route){
  const input=JSON.parse(body||'{}')
  console.log(route)
  if(route==='Logout'){
- sessions.delete(req.headers.cookie?.match(/practice=(\w+)/)?.[1])
- sessions.delete((req.headers.authorization||'').replace(/^Bearer /,''))
+ for(const token of [sessionCookie(req),(req.headers.authorization||'').replace(/^Bearer /,'')])if(token)db.prepare('DELETE FROM sessions WHERE token=?').run(token)
  res.setHeader('Set-Cookie','practice=; Max-Age=0; Path=/'+(previewHost(req.headers.host)||req.headers.origin?.startsWith('https://')?'; Secure; SameSite=None; Partitioned':''))
  return send({})
  }
@@ -498,18 +502,19 @@ async function api(req,res,route){
  if(row)return send(null,1,'Already registered. Please log in.')
  if(password!==input.confirmPassword||!/[a-z]/i.test(password)||!/[0-9]/.test(password)||password.length<8)return send(null,1,'Use 8+ characters, letters and numbers, and confirm the password')
  const salt=randomBytes(16).toString('hex')
- db.prepare('INSERT INTO users(username,salt,hash) VALUES(?,?,?)').run(username,salt,passwordHash(password,salt))
+ const bonus=Math.max(0,Math.round(Number(config().registerBonus)||0))
+ db.prepare('INSERT INTO users(username,salt,hash,coins) VALUES(?,?,?,?)').run(username,salt,passwordHash(password,salt),bonus)
  return send({registered:true},0,'Registered. Please log in.')
  }
  if(!row?.enabled||!timingSafeEqual(row.hash,passwordHash(password,row.salt)))return send(null,1,'Incorrect phone number or password')
  const token=randomBytes(32).toString('hex')
- sessions.delete(sessionCookie(req))
+ const oldToken=sessionCookie(req)
+ if(oldToken)db.prepare('DELETE FROM sessions WHERE token=?').run(oldToken)
  remember(token,row.id)
- setTimeout(()=>{sessions.delete(token);created.delete(token)},86400000).unref()
  const preview=previewHost(req.headers.host)||req.headers.origin?.startsWith('https://')
  const attributes=preview?'; Secure; SameSite=None; Partitioned':'; SameSite=Strict'
- res.setHeader('Set-Cookie','practice='+token+'; HttpOnly; Max-Age=86400; Path=/'+attributes)
- return send({token,tokenHeader:'Bearer ',refreshToken:token,expiresIn:86400,userId:row.id})
+ res.setHeader('Set-Cookie','practice='+token+'; HttpOnly; Max-Age=2592000; Path=/'+attributes)
+ return send({token,tokenHeader:'Bearer ',refreshToken:token,expiresIn:2592000,userId:row.id})
  }
  const id=authorized(sessionCookie(req))
  const user=db.prepare('SELECT id,username,coins FROM users WHERE id=? AND enabled=1').get(id||0)
@@ -521,7 +526,8 @@ async function api(req,res,route){
  if(route==='GetTurnTableInfo')return send({rewardList:rewards,taskList:[],vipRating:'0,1,2,3,4,5,6,7,8,9,10',bindingType:1,memberGroup:'-1,0,1'})
  if(route==='GetTurnTableUserRotateNum')return send({sumRotateNum:1,surplusRotateNum:remaining()})
  if(route==='TurnTableDraw'){
- const prize=randomInt(1,9)
+ const c=config()
+ const prize=randomInt(c.spinMin,c.spinMax+1)
  const done=atomic(()=>{
  if(!db.prepare('INSERT OR IGNORE INTO spins(uid,day,prize) VALUES(?,?,?)').run(id,day,prize).changes)return false
  db.prepare('UPDATE users SET coins=coins+? WHERE id=?').run(prize,id)
@@ -583,7 +589,7 @@ async function api(req,res,route){
  if(!timingSafeEqual(row.hash,passwordHash(input.old,row.salt)))return send(null,1,'Incorrect password')
  const salt=randomBytes(16).toString('hex')
  db.prepare('UPDATE users SET salt=?,hash=? WHERE id=?').run(salt,passwordHash(input.next,salt),id)
- for(const [key,uid] of sessions)if(uid===id&&key!==req.headers.cookie?.match(/practice=(\w+)/)?.[1])sessions.delete(key)
+ db.prepare('DELETE FROM sessions WHERE uid=? AND token<>?').run(id,sessionCookie(req)||'')
  return send({},0,'Password updated')
  }
 
