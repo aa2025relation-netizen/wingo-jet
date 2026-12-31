@@ -318,12 +318,19 @@ async function mirrorRestore(){
  }while(page.length===1000)
  if(db.prepare('SELECT COUNT(*) n FROM users').get().n){console.log('Cloud mirror: local data intact, cloud copy has '+all.length+' rows');return}
  if(!all.length)return
+ // Tables whose single INTEGER primary key aliases the rowid (users, spins,
+ // …) reject a separate rowid column, so insert through the key instead.
+ const pkOf=t=>db.prepare("SELECT name FROM pragma_table_info(?) WHERE pk=1 AND type='INTEGER'").get(t)?.name
  db.exec('BEGIN IMMEDIATE')
  try{
  for(const r of all){
  const data=Object.fromEntries(Object.entries(r.data).map(([k,v])=>[k,blobIn(v)]))
  const cols=Object.keys(data)
- db.prepare(`INSERT OR REPLACE INTO "${r.tbl}"(rowid,${cols.map(c=>'"'+c+'"').join(',')}) VALUES(${cols.map(()=>'?').join(',')})`).run(r.rid,...cols.map(c=>data[c]))
+ const pk=pkOf(r.tbl)
+ const aliased=pk&&data[pk]!==undefined&&Number(data[pk])===r.rid
+ const names=aliased?cols.map(c=>'"'+c+'"'):['rowid',...cols.map(c=>'"'+c+'"')]
+ const values=aliased?cols.map(c=>data[c]):[r.rid,...cols.map(c=>data[c])]
+ db.prepare(`INSERT OR REPLACE INTO "${r.tbl}"(${names.join(',')}) VALUES(${names.map(()=>'?').join(',')})`).run(...values)
  }
  db.exec('COMMIT')
  db.exec('DELETE FROM mirror_queue')
