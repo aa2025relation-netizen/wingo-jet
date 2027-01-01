@@ -429,7 +429,7 @@ function render(){
  bonus.style.cssText='display:grid;gap:10px'
  const reg=el('input'),spinLo=el('input'),spinHi=el('input')
  reg.type=spinLo.type=spinHi.type='number';reg.min=spinLo.min='0';spinHi.min='1';reg.max='1000000';spinLo.max=spinHi.max='10000'
- reg.value=state.settings.registerBonus??1000
+ reg.value=state.settings.registerBonus??0
  spinLo.value=state.settings.spinMin??1
  spinHi.value=state.settings.spinMax??8
  payload.registerBonus=reg.valueAsNumber;payload.spinMin=spinLo.valueAsNumber;payload.spinMax=spinHi.valueAsNumber

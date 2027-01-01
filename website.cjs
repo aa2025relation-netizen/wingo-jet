@@ -241,7 +241,7 @@ function practice(route,input,id,send){
 }
 db.exec(`CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at TEXT DEFAULT CURRENT_TIMESTAMP, action TEXT, detail TEXT);
 CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY, settings TEXT)`)
-const defaults={countdown:8,countdownVolume:65,takeoffVolume:70,engineVolume:65,exitVolume:75,jetMin:1.2,jetMax:6,registerBonus:1000,spinMin:1,spinMax:8}
+const defaults={countdown:8,countdownVolume:65,takeoffVolume:70,engineVolume:65,exitVolume:75,jetMin:1.2,jetMax:6,registerBonus:0,spinMin:1,spinMax:8}
 const config=()=>({...defaults,...JSON.parse(db.prepare('SELECT settings FROM config WHERE id=1').get()?.settings||'null')||{}})
 const audit=(action,detail)=>db.prepare('INSERT INTO audit(action,detail) VALUES(?,?)').run(action,detail)
 db.exec('PRAGMA busy_timeout=4000; CREATE TABLE IF NOT EXISTS spins(id INTEGER PRIMARY KEY,uid INTEGER,day TEXT,prize INTEGER,created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(uid,day))')
@@ -589,7 +589,7 @@ async function api(req,res,route){
  if(row)return send(null,1,'Already registered. Please log in.')
  if(password!==input.confirmPassword||!/[a-z]/i.test(password)||!/[0-9]/.test(password)||password.length<8)return send(null,1,'Use 8+ characters, letters and numbers, and confirm the password')
  const salt=randomBytes(16).toString('hex')
- const bonus=Math.max(0,Math.round(Number(config().registerBonus)||0))
+ 	const bonus=Math.max(0,Math.round(Number(config().registerBonus)||0))
  db.prepare('INSERT INTO users(username,salt,hash,coins) VALUES(?,?,?,?)').run(username,salt,passwordHash(password,salt),bonus)
  return send({registered:true},0,'Registered. Please log in.')
  }

@@ -8,7 +8,7 @@
 
 ## Brand personality & voice
 
-- Not yet established; responses plain, step-by-step, reassurance-oriented; user frustration high (corrections acknowledged directly).
+- Not yet established; responses plain, step-by-step, reassurance-oriented; user writes in Hindi/Hinglish — assistant replies in Hinglish.
 
 ## Visual design & UX direction
 
@@ -17,7 +17,7 @@
 - Receipts tab lists submitted deposit screenshots with amount/player name; each can be reviewed or rejected.
 - Overview page shows a warning banner when forced results are queued.
 - Admin sign-in uses a private key; a one-click sign-in link is saved in `open.txt` (URL ends in `/admin#<code>`). Never state the key itself in chat; reference file locations only.
-- Confirmation pattern: after a successful save, show success message only after the in-place list refresh completes so it isn't wiped.
+- Confirmation pattern: show success message only after the in-place list refresh completes so it isn't wiped.
 
 ## Decisions, constraints & rationale
 
@@ -28,24 +28,27 @@
 - Server replies echo the site; saves show "Saved to Project players" and refresh the list in place.
 - Next rounds game picker remembers last selection.
 - Server rejects results for already-drawn rounds ("Round already drawing or finished" / "Pick a later flight").
-- Stored settings merge with defaults on read (migration-safe).
+- Stored settings merge with defaults on read (migration-safe); saved admin values override new defaults — changing a default may require re-saving from the admin panel on the deployed server.
 - Invalid entries and past-round forced results rejected server-side; admin changes recorded in audit log.
 - "Site mismatch. Restart the updated server." = admin page loaded from an older app copy; fix is refresh + re-sign-in via `open.txt`.
-- Verified end-to-end: forced Win Go number and Jet multiplier both work through the real game path; test data cleaned up.
+- **Welcome bonus default changed from 1000 to 0** (both server default and admin panel field) per user request; new sign-ups start at balance 0. Daily wheel bonus is a separate setting (user informed how to zero it via "Daily bonus lowest/highest" = 1).
+- Verified end-to-end earlier: forced Win Go number and Jet multiplier both work through the real game path.
 - **Bolt Publish not possible** (custom Node server); deployment pivoted to external hosting (Render/Railway).
 - **Deployment state:**
   - Server listens on host-assigned port; `DATA_DIR` env points DB at persistent disk (`/data`).
   - `ADMIN_KEY` env sets the sign-in key; if unset, server generates one readable from logs. Key file isn't in GitHub.
   - `PUBLIC_URL` makes `open.txt` point at the public URL.
-  - Host allowlist: `ALLOWED_HOSTS` accepts hostnames or full URLs; unknown hosts → 403; localhost allowed on any port. Render's built-in `RENDER_EXTERNAL_HOSTNAME` (e.g. `wingo-jet.onrender.com`) is now auto-accepted, so no `ALLOWED_HOSTS` needed for the default Render URL — custom domains still require it.
-  - A past 403 on the Render URL was caused by empty/mismatched `ALLOWED_HOSTS`; fixed locally, but the running service must redeploy from GitHub to get it.
+  - Host allowlist: `ALLOWED_HOSTS` accepts hostnames or full URLs; unknown hosts → 403; localhost allowed on any port. Render's built-in `RENDER_EXTERNAL_HOSTNAME` is auto-accepted, so no `ALLOWED_HOSTS` needed for the default Render URL — custom domains still require it.
+  - A past 403 on the Render URL was caused by empty/mismatched `ALLOWED_HOSTS`; fixed locally, running service must redeploy from GitHub to get it.
   - Render free tier sleeps after ~15 idle min (~30s cold start); persistent disk cheap on Railway. Direct (non-GitHub) deploys possible.
 - Bolt has no terminal; user must push to GitHub themselves.
 - Everything stays virtual coins with "simulated" labels during testing — no real payments.
 
 ## Open questions & assumptions
 
-- **Awaiting user:** push latest fix to GitHub so Render redeploys; verify `https://wingo-jet.onrender.com` loads without 403; optionally set `PUBLIC_URL`, `ADMIN_KEY`, disk + `DATA_DIR`.
+- **Awaiting user:** push latest changes to GitHub so Render redeploys; verify `https://wingo-jet.onrender.com` loads without 403; optionally set `PUBLIC_URL`, `ADMIN_KEY`, disk + `DATA_DIR`.
+- If welcome bonus was previously saved on the deployed server, admin must re-save "Welcome bonus = 0" in Jet settings to override stored value — not yet confirmed done.
+- Whether daily wheel bonus should also be zeroed (user was told how, no confirmation).
 - Assume single admin operator; no role system beyond the key gate.
 - Bet/settlement logic for players (odds, payouts) not yet inspected in detail.
 - Deposit flow is manual receipt review; no automated payment verification assumed.
