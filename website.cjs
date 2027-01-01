@@ -266,9 +266,13 @@ const sbHeaders=()=>({apikey:sbKey,Authorization:'Bearer '+sbKey,'Content-Type':
 const mirrorTables=['users','sessions','deposit_image','wallet_proofs','config','player_names','plays','adjustments','spins','audit','revocations','exits','rounds','next_rounds','fixed_rounds','pool_log']
 db.exec("CREATE TABLE IF NOT EXISTS mirror_queue(seq INTEGER PRIMARY KEY AUTOINCREMENT,tbl TEXT NOT NULL,rid INTEGER NOT NULL,op TEXT NOT NULL DEFAULT 'put')")
 for(const t of mirrorTables){
- db.exec(`CREATE TRIGGER IF NOT EXISTS mirror_${t}_i AFTER INSERT ON "${t}" BEGIN INSERT INTO mirror_queue(tbl,rid) VALUES('${t}',rowid); END;
- CREATE TRIGGER IF NOT EXISTS mirror_${t}_u AFTER UPDATE ON "${t}" BEGIN INSERT INTO mirror_queue(tbl,rid) VALUES('${t}',rowid); END;
- CREATE TRIGGER IF NOT EXISTS mirror_${t}_d AFTER DELETE ON "${t}" BEGIN INSERT INTO mirror_queue(tbl,rid,op) VALUES('${t}',rowid,'del'); END`)
+ // Rebuilt on every boot: older copies shipped triggers whose unqualified rowid
+ // resolved against the queue table, silently failing every write. NEW./OLD.
+ // prefixes are the only spellings that work inside these trigger bodies.
+ db.exec(`DROP TRIGGER IF EXISTS mirror_${t}_i; DROP TRIGGER IF EXISTS mirror_${t}_u; DROP TRIGGER IF EXISTS mirror_${t}_d;
+ CREATE TRIGGER mirror_${t}_i AFTER INSERT ON "${t}" BEGIN INSERT INTO mirror_queue(tbl,rid) VALUES('${t}',NEW.rowid); END;
+ CREATE TRIGGER mirror_${t}_u AFTER UPDATE ON "${t}" BEGIN INSERT INTO mirror_queue(tbl,rid) VALUES('${t}',NEW.rowid); END;
+ CREATE TRIGGER mirror_${t}_d AFTER DELETE ON "${t}" BEGIN INSERT INTO mirror_queue(tbl,rid,op) VALUES('${t}',OLD.rowid,'del'); END`)
 }
 const blobOut=value=>value instanceof Uint8Array?{__blob:Buffer.from(value).toString('hex')}:value
 const blobIn=value=>value&&typeof value==='object'&&value.__blob?Buffer.from(value.__blob,'hex'):value
